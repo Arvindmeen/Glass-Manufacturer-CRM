@@ -12,6 +12,8 @@ const PATTERNS = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|github_pat_[A-Za-z0-9_]{40,}/, // GitHub
   /\bAKIA[0-9A-Z]{16}\b/, // AWS access key
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/, // Slack
+  /\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{16,}\b/, // Resend
+  /SERVICE_ROLE_KEY\s*[:=]\s*['"]?eyJ[A-Za-z0-9_-]{20,}/, // Supabase service role
 ]
 const SKIP = /\.(pdf|png|jpe?g|gif|ico|woff2?)$/i
 

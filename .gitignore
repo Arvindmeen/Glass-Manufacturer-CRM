@@ -31,3 +31,5 @@ dist-ssr
 
 # e2e test output
 tests/e2e/results-*.json
+
+!.env.example

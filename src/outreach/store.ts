@@ -2,15 +2,22 @@ import { useSyncExternalStore } from 'react'
 import type { Lead, OID, OutreachClient, OutreachDB, Product, SecretStatus, SendingDomain, Template } from './types'
 import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
-import { deleteSecret, storeSecret } from './secretBox'
+import { deleteSecret, readSecret, storeSecret } from './secretBox'
+import { applyOps, loadRemote, type Op } from './backend/remote'
 
 /*
- * Local store for the outreach module (used until Supabase is connected in phase 4).
+ * Store for the outreach module. Two modes, same API for the screens:
+ *
+ * - local:  data lives in this browser (localStorage), shared between tabs over a BroadcastChannel.
+ * - remote: signed in to Supabase. The snapshot is a cache of what the database returned; every
+ *           change updates the cache at once (optimistic) and is written to Supabase in order.
+ *           A failed write reloads from the database, so the screen never shows unsaved data.
+ *
  * Kept apart from the CRM data (src/store/db.ts) so neither can break the other.
- * Shared between tabs over a BroadcastChannel; newest revision wins.
  */
 const KEY = 'glasscrm:outreach:v1'
 const ACTIVE_KEY = 'glasscrm:outreach:active'
+export const SYNC_ERROR = 'glasscrm:outreach-sync-error'
 
 interface Snapshot {
   rev: number
@@ -47,7 +54,7 @@ function sanitize(raw: Partial<OutreachDB> | null | undefined): OutreachDB {
   }
 }
 
-function load(): Snapshot {
+function loadLocal(): Snapshot {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
@@ -60,26 +67,117 @@ function load(): Snapshot {
   return { rev: 0, db: empty() }
 }
 
-let snap = load()
+let snap = loadLocal()
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
+/* ---------- mode ---------- */
+
+export type StoreStatus =
+  | { mode: 'local' }
+  | { mode: 'remote'; state: 'loading' | 'ready' | 'error'; error?: string }
+
+let status: StoreStatus = { mode: 'local' }
+const statusListeners = new Set<() => void>()
+const setStatus = (s: StoreStatus) => {
+  status = s
+  statusListeners.forEach((l) => l())
+}
+export const useStoreStatus = () =>
+  useSyncExternalStore(
+    (l) => {
+      statusListeners.add(l)
+      return () => statusListeners.delete(l)
+    },
+    () => status,
+  )
+const isRemote = () => status.mode === 'remote'
+
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('glasscrm:outreach') : null
 channel?.addEventListener('message', (e: MessageEvent<Snapshot>) => {
-  if (!e.data || e.data.rev <= snap.rev) return
+  if (isRemote() || !e.data || e.data.rev <= snap.rev) return
   snap = { rev: e.data.rev, db: sanitize(e.data.db) }
   emit()
 })
 
-function commit(next: OutreachDB) {
+function syncFailed(err: unknown) {
+  const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err)
+  window.dispatchEvent(new CustomEvent(SYNC_ERROR, { detail: msg }))
+  void reloadRemote()
+}
+
+function commit(next: OutreachDB, ops: Op[] = []) {
   snap = { rev: snap.rev + 1, db: next }
-  try {
-    localStorage.setItem(KEY, JSON.stringify(snap))
-  } catch {
-    window.dispatchEvent(new Event('glasscrm:storage-full'))
+  if (isRemote()) {
+    if (ops.length) applyOps(ops).catch(syncFailed)
+  } else {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(snap))
+    } catch {
+      window.dispatchEvent(new Event('glasscrm:storage-full'))
+    }
+    channel?.postMessage(snap)
   }
-  channel?.postMessage(snap)
   emit()
+}
+
+/** Switch to Supabase (after sign-in) and load the user's data. Local data stays untouched. */
+export async function enterRemote() {
+  setStatus({ mode: 'remote', state: 'loading' })
+  snap = { rev: snap.rev + 1, db: empty() }
+  emit()
+  await reloadRemote()
+}
+
+let loadSeq = 0
+export async function reloadRemote() {
+  if (!isRemote()) return
+  const seq = ++loadSeq
+  try {
+    const db = await loadRemote()
+    if (seq !== loadSeq || !isRemote()) return
+    snap = { rev: snap.rev + 1, db: sanitize(db) }
+    setStatus({ mode: 'remote', state: 'ready' })
+    emit()
+  } catch (e) {
+    if (seq !== loadSeq) return
+    setStatus({ mode: 'remote', state: 'error', error: e instanceof Error ? e.message : String(e) })
+  }
+}
+
+/** Back to the browser store (after sign-out, or when Supabase is not configured). */
+export function enterLocal() {
+  loadSeq++
+  setStatus({ mode: 'local' })
+  snap = { ...loadLocal(), rev: snap.rev + 1 }
+  emit()
+}
+
+/** What is stored in this browser (shown as "upload to Supabase" when signed in). */
+export function localSummary() {
+  const db = loadLocal().db
+  return { clients: db.clients.length, leads: db.leads.length, products: db.products.length, templates: db.templates.length, domains: db.domains.length }
+}
+
+/** Copies the browser data (incl. encrypted Resend keys) to Supabase, then reloads. Re-running is safe. */
+export async function uploadLocalToRemote() {
+  if (!isRemote()) throw new Error('not signed in')
+  const local = loadLocal().db
+  const existing = new Set(snap.db.clients.map((c) => c.id))
+  const ops: Op[] = [
+    { kind: 'insert', entity: 'clients', rows: local.clients.filter((c) => !existing.has(c.id)) },
+    { kind: 'upsert', entity: 'clients', rows: local.clients.filter((c) => existing.has(c.id)) },
+    { kind: 'upsert', entity: 'domains', rows: local.domains },
+    { kind: 'upsert', entity: 'products', rows: local.products },
+    { kind: 'upsert', entity: 'templates', rows: local.templates },
+    { kind: 'upsert', entity: 'leads', rows: local.leads },
+  ]
+  for (const s of local.secrets) {
+    const key = await readSecret(s.clientId, 'resend').catch(() => null)
+    if (key) ops.push({ kind: 'secret', clientId: s.clientId, key })
+  }
+  await applyOps(ops.filter((o) => o.kind === 'secret' || o.kind === 'delete' || o.rows.length > 0))
+  await reloadRemote()
 }
 
 const subscribe = (l: () => void) => {
@@ -130,22 +228,28 @@ export function saveClient(c: OutreachClient): OutreachClient {
   const db = snap.db
   const saved: OutreachClient = { ...c, name: c.name.trim(), updatedAt: now() }
   const exists = db.clients.some((x) => x.id === c.id)
-  commit({ ...db, clients: exists ? db.clients.map((x) => (x.id === c.id ? saved : x)) : [...db.clients, saved] })
+  commit(
+    { ...db, clients: exists ? db.clients.map((x) => (x.id === c.id ? saved : x)) : [...db.clients, saved] },
+    [{ kind: exists ? 'upsert' : 'insert', entity: 'clients', rows: [saved] }],
+  )
   return saved
 }
 
-/** Removes the client and everything scoped to it (domains, secrets). */
+/** Removes the client and everything scoped to it (the database cascades the same way). */
 export function deleteClient(id: OID) {
   const db = snap.db
-  commit({
-    clients: db.clients.filter((c) => c.id !== id),
-    domains: db.domains.filter((d) => d.clientId !== id),
-    secrets: db.secrets.filter((s) => s.clientId !== id),
-    leads: db.leads.filter((l) => l.clientId !== id),
-    products: db.products.filter((p) => p.clientId !== id),
-    templates: db.templates.filter((t) => t.clientId !== id),
-  })
-  void deleteSecret(id, 'resend').catch(() => undefined)
+  commit(
+    {
+      clients: db.clients.filter((c) => c.id !== id),
+      domains: db.domains.filter((d) => d.clientId !== id),
+      secrets: db.secrets.filter((s) => s.clientId !== id),
+      leads: db.leads.filter((l) => l.clientId !== id),
+      products: db.products.filter((p) => p.clientId !== id),
+      templates: db.templates.filter((t) => t.clientId !== id),
+    },
+    [{ kind: 'delete', entity: 'clients', ids: [id] }],
+  )
+  if (!isRemote()) void deleteSecret(id, 'resend').catch(() => undefined)
   if (getActiveClientId() === id) setActiveClientId(null)
 }
 
@@ -210,28 +314,34 @@ export function saveDomain(d: SendingDomain): SendingDomain {
     updatedAt: now(),
   }
   const exists = db.domains.some((x) => x.id === d.id)
-  commit({ ...db, domains: exists ? db.domains.map((x) => (x.id === d.id ? saved : x)) : [...db.domains, saved] })
+  commit(
+    { ...db, domains: exists ? db.domains.map((x) => (x.id === d.id ? saved : x)) : [...db.domains, saved] },
+    [{ kind: 'upsert', entity: 'domains', rows: [saved] }],
+  )
   return saved
 }
 
 export function deleteDomain(id: OID) {
   const db = snap.db
-  commit({ ...db, domains: db.domains.filter((d) => d.id !== id) })
+  commit({ ...db, domains: db.domains.filter((d) => d.id !== id) }, [{ kind: 'delete', entity: 'domains', ids: [id] }])
 }
 
 /* ---------- provider key ---------- */
 
+/** Local: encrypted in this browser. Remote: sent once to Supabase, never readable from the browser again. */
 export async function setResendKey(clientId: OID, key: string) {
-  await storeSecret(clientId, 'resend', key)
+  if (isRemote()) await applyOps([{ kind: 'secret', clientId, key }])
+  else await storeSecret(clientId, 'resend', key)
   const db = snap.db
-  const status: SecretStatus = { clientId, provider: 'resend', keyHint: key.slice(-4), updatedAt: now() }
-  commit({ ...db, secrets: [...db.secrets.filter((s) => s.clientId !== clientId), status] })
+  const s: SecretStatus = { clientId, provider: 'resend', keyHint: key.slice(-4), updatedAt: now() }
+  commit({ ...db, secrets: [...db.secrets.filter((x) => x.clientId !== clientId), s] })
 }
 
 export async function removeResendKey(clientId: OID) {
-  await deleteSecret(clientId, 'resend')
+  if (isRemote()) await applyOps([{ kind: 'secret', clientId, key: null }])
+  else await deleteSecret(clientId, 'resend')
   const db = snap.db
-  commit({ ...db, secrets: db.secrets.filter((s) => s.clientId !== clientId) })
+  commit({ ...db, secrets: db.secrets.filter((x) => x.clientId !== clientId) })
 }
 
 /* ---------- leads ---------- */
@@ -252,14 +362,17 @@ export function saveLead(l: Lead): Lead {
   const db = snap.db
   const saved: Lead = { ...l, companyName: l.companyName.trim(), email: l.email.trim().toLowerCase(), canton: l.canton.trim().toUpperCase(), updatedAt: now() }
   const exists = db.leads.some((x) => x.id === l.id)
-  commit({ ...db, leads: exists ? db.leads.map((x) => (x.id === l.id ? saved : x)) : [...db.leads, saved] })
+  commit(
+    { ...db, leads: exists ? db.leads.map((x) => (x.id === l.id ? saved : x)) : [...db.leads, saved] },
+    [{ kind: 'upsert', entity: 'leads', rows: [saved] }],
+  )
   return saved
 }
 
 export function deleteLeads(ids: OID[]) {
   const gone = new Set(ids)
   const db = snap.db
-  commit({ ...db, leads: db.leads.filter((l) => !gone.has(l.id)) })
+  commit({ ...db, leads: db.leads.filter((l) => !gone.has(l.id)) }, [{ kind: 'delete', entity: 'leads', ids }])
 }
 
 /** Applies a plan from planImport() in one write. Returns the number of added and updated leads. */
@@ -267,9 +380,15 @@ export function applyImport(clientId: OID, plan: ImportPlan) {
   const db = snap.db
   const t = now()
   const updates = new Map<string, LeadFields>(plan.update.map((u) => [u.id, u.fields]))
-  const leads = db.leads.map((l) => (l.clientId === clientId && updates.has(l.id) ? { ...l, ...updates.get(l.id)!, updatedAt: t } : l))
+  const changed: Lead[] = []
+  const leads = db.leads.map((l) => {
+    if (l.clientId !== clientId || !updates.has(l.id)) return l
+    const u = { ...l, ...updates.get(l.id)!, updatedAt: t }
+    changed.push(u)
+    return u
+  })
   const added: Lead[] = plan.add.map((f) => ({ ...f, id: uid(), clientId, createdAt: t, updatedAt: t }))
-  commit({ ...db, leads: [...leads, ...added] })
+  commit({ ...db, leads: [...leads, ...added] }, [{ kind: 'upsert', entity: 'leads', rows: [...changed, ...added] }])
   return { added: added.length, updated: updates.size }
 }
 
@@ -284,18 +403,24 @@ export function saveProduct(p: Product): Product {
   const db = snap.db
   const saved: Product = { ...p, name: p.name.trim(), updatedAt: now() }
   const exists = db.products.some((x) => x.id === p.id)
-  commit({ ...db, products: exists ? db.products.map((x) => (x.id === p.id ? saved : x)) : [...db.products, saved] })
+  commit(
+    { ...db, products: exists ? db.products.map((x) => (x.id === p.id ? saved : x)) : [...db.products, saved] },
+    [{ kind: 'upsert', entity: 'products', rows: [saved] }],
+  )
   return saved
 }
 
-/** Templates pointing at the product keep working, without a default product. */
+/** Templates pointing at the product keep working, without a default product (FK: on delete set null). */
 export function deleteProduct(id: OID) {
   const db = snap.db
-  commit({
-    ...db,
-    products: db.products.filter((p) => p.id !== id),
-    templates: db.templates.map((t) => (t.productId === id ? { ...t, productId: null } : t)),
-  })
+  commit(
+    {
+      ...db,
+      products: db.products.filter((p) => p.id !== id),
+      templates: db.templates.map((t) => (t.productId === id ? { ...t, productId: null } : t)),
+    },
+    [{ kind: 'delete', entity: 'products', ids: [id] }],
+  )
 }
 
 /* ---------- templates ---------- */
@@ -309,11 +434,14 @@ export function saveTemplate(tpl: Template): Template {
   const db = snap.db
   const saved: Template = { ...tpl, name: tpl.name.trim(), updatedAt: now() }
   const exists = db.templates.some((x) => x.id === tpl.id)
-  commit({ ...db, templates: exists ? db.templates.map((x) => (x.id === tpl.id ? saved : x)) : [...db.templates, saved] })
+  commit(
+    { ...db, templates: exists ? db.templates.map((x) => (x.id === tpl.id ? saved : x)) : [...db.templates, saved] },
+    [{ kind: 'upsert', entity: 'templates', rows: [saved] }],
+  )
   return saved
 }
 
 export function deleteTemplate(id: OID) {
   const db = snap.db
-  commit({ ...db, templates: db.templates.filter((t) => t.id !== id) })
+  commit({ ...db, templates: db.templates.filter((t) => t.id !== id) }, [{ kind: 'delete', entity: 'templates', ids: [id] }])
 }

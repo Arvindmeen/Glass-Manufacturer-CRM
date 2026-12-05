@@ -16,6 +16,7 @@ import { OutreachLeadsPage } from './outreach/OutreachLeadsPage'
 import { OutreachProductsPage } from './outreach/OutreachProductsPage'
 import { OutreachTemplatesPage } from './outreach/OutreachTemplatesPage'
 import { OutreachTemplateEditor } from './outreach/OutreachTemplateEditor'
+import { OutreachShell } from './outreach/OutreachShell'
 
 export default function App() {
   return (
@@ -33,12 +34,14 @@ export default function App() {
         <Route path="leads" element={<LeadsPage />} />
         <Route path="simap" element={<SimapPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="outreach" element={<OutreachPage />} />
-        <Route path="outreach/clients/:id" element={<OutreachClientPage />} />
-        <Route path="outreach/clients/:id/leads" element={<OutreachLeadsPage />} />
-        <Route path="outreach/clients/:id/products" element={<OutreachProductsPage />} />
-        <Route path="outreach/clients/:id/templates" element={<OutreachTemplatesPage />} />
-        <Route path="outreach/clients/:id/templates/:tid" element={<OutreachTemplateEditor />} />
+        <Route path="outreach" element={<OutreachShell />}>
+          <Route index element={<OutreachPage />} />
+          <Route path="clients/:id" element={<OutreachClientPage />} />
+          <Route path="clients/:id/leads" element={<OutreachLeadsPage />} />
+          <Route path="clients/:id/products" element={<OutreachProductsPage />} />
+          <Route path="clients/:id/templates" element={<OutreachTemplatesPage />} />
+          <Route path="clients/:id/templates/:tid" element={<OutreachTemplateEditor />} />
+        </Route>
         <Route path="*" element={<Navigate to="/companies" replace />} />
       </Route>
     </Routes>

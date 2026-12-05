@@ -16,7 +16,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 1 | Foundation: clients and sending domains | SQL schema (multi-tenant + RLS) for clients, members, domains, secrets; Outreach module shell; create/edit clients; sending domains (from name, from, reply-to, daily limit, subdomain check); per-client Resend key (write-only) | ✅ done |
 | 2 | Leads | Lead table (fixed fields + custom JSON), list/search/filter, edit, CSV/JSON import with per-client email dedup and an import report | ✅ done |
 | 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ✅ done |
-| 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ⏳ |
+| 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ✅ done (needs project credentials to go live) |
 | 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ⏳ |
 | 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ⏳ |
 | 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ⏳ |
@@ -65,3 +65,16 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   `/outreach/clients/:id/templates/:tid` (editor with placeholder palette, example draft, live preview
   with a real lead, lead check showing which leads would be skipped). Test send comes in phase 5.
 - Syntax reference: [TEMPLATES.md](./TEMPLATES.md).
+
+## Phase 4 details
+
+- `@supabase/supabase-js`, loaded on demand only when `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are set
+  (`src/outreach/backend/supabase.ts`); email + password login, sign-up, magic link.
+- `src/outreach/backend/remote.ts`: camelCase ↔ snake_case mapping, ordered writes (insert / upsert / delete in
+  chunks of 500, key via `set_client_secret` / `delete_client_secret`), paginated load of everything RLS allows.
+- `src/outreach/store.ts`: same API in two modes — local (browser) and remote (optimistic cache + database
+  writes; a failed write shows a message and reloads). Reload on tab focus.
+- `src/outreach/OutreachShell.tsx`: wraps all `/outreach` routes — login screen, status bar (local / Supabase
+  user, reload, sign out), "Upload to Supabase" for data saved in the browser earlier.
+- Migration `20261205000004_outreach_secret_delete.sql`; CSP allows `*.supabase.co`; secret scanner also
+  catches Resend keys and service-role keys; setup guide [SUPABASE_SETUP.md](./SUPABASE_SETUP.md).
