@@ -57,8 +57,33 @@ export interface SecretStatus {
   updatedAt: string
 }
 
+/** Free-form per-lead data, e.g. tender_title for simap winners. Values are strings. */
+export type LeadCustom = Record<string, string>
+
+/** A lead (company). Field names map 1:1 to the import schema (docs/LEAD_IMPORT_SCHEMA.md). */
+export interface Lead {
+  id: OID
+  clientId: OID
+  companyName: string
+  uid: string
+  legalForm: string
+  address: string
+  canton: string
+  purpose: string
+  website: string
+  email: string
+  contactName: string
+  source: string
+  researchNote: string
+  tags: string[]
+  custom: LeadCustom
+  createdAt: string
+  updatedAt: string
+}
+
 export interface OutreachDB {
   clients: OutreachClient[]
   domains: SendingDomain[]
   secrets: SecretStatus[]
+  leads: Lead[]
 }

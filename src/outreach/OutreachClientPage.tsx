@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
-import { ChevronRight, Pencil, Plus } from 'lucide-react'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { ChevronRight, Pencil, Plus, Users } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { PageHead, Section, toast } from '../components/ui'
 import { ClientForm, DomainForm } from './forms'
@@ -14,7 +14,7 @@ export function OutreachClientPage() {
   const { id } = useParams()
   const t = useT()
   const locale = useLocale()
-  const { clients, domains, secrets } = useOutreach()
+  const { clients, domains, secrets, leads } = useOutreach()
   const activeId = useActiveClientId()
   const [editing, setEditing] = useState(false)
   const [domainForm, setDomainForm] = useState<SendingDomain | 'new' | null>(null)
@@ -25,6 +25,7 @@ export function OutreachClientPage() {
   const own = domains.filter((d) => d.clientId === client.id).sort((a, b) => a.domain.localeCompare(b.domain))
   const capacity = own.filter((d) => d.active).reduce((n, d) => n + d.dailyLimit, 0)
   const secret = secrets.find((s) => s.clientId === client.id)
+  const leadCount = leads.filter((l) => l.clientId === client.id).length
   const days = weekdayLabels(locale)
     .filter((d) => client.sendDays.includes(Number(d.value)))
     .map((d) => d.label)
@@ -52,6 +53,17 @@ export function OutreachClientPage() {
         {activeId === client.id && <span className="chip primary">{t('out.activeChip')}</span>}
         {client.archived && <span className="chip">{t('out.archived')}</span>}
       </PageHead>
+
+      <Section title={t('out.leads')}>
+        <Link className="list-item card" to={`/outreach/clients/${client.id}/leads`}>
+          <Users size={20} />
+          <div className="grow">
+            <div className="title">{t('out.openLeads')}</div>
+            <div className="sub">{t('out.leadCount', { n: leadCount })}</div>
+          </div>
+          <ChevronRight size={18} className="muted" />
+        </Link>
+      </Section>
 
       <Section title={t('out.section.sender')}>
         <div className="card kv">

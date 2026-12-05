@@ -14,7 +14,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | # | Phase | Main result | Status |
 |---|---|---|---|
 | 1 | Foundation: clients and sending domains | SQL schema (multi-tenant + RLS) for clients, members, domains, secrets; Outreach module shell; create/edit clients; sending domains (from name, from, reply-to, daily limit, subdomain check); per-client Resend key (write-only) | ✅ done |
-| 2 | Leads | Lead table (fixed fields + custom JSON), list/search/filter, edit, CSV/JSON import with per-client email dedup and an import report | ⏳ |
+| 2 | Leads | Lead table (fixed fields + custom JSON), list/search/filter, edit, CSV/JSON import with per-client email dedup and an import report | ✅ done |
 | 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ⏳ |
 | 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ⏳ |
 | 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ⏳ |
@@ -41,3 +41,14 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   for the Resend key (local mode only; moves server-side in phase 4).
 - Screens: `/outreach` (client list + create), `/outreach/clients/:id` (client settings,
   sending domains, Resend key status).
+
+## Phase 2 details
+
+- `supabase/migrations/20261205000002_outreach_leads.sql`: `leads` table (fixed fields, `tags`,
+  `custom` jsonb), unique email per client (case-insensitive), RLS.
+- Import schema: [LEAD_IMPORT_SCHEMA.md](./LEAD_IMPORT_SCHEMA.md), example files in `docs/examples/`.
+- `src/outreach/leadImport.ts`: CSV (`,` `;` tab, quotes, BOM) and JSON parser, header aliases
+  (EN/DE), `custom.<key>` columns, UID/website/canton normalisation, dedup plan (email, else UID;
+  skip or update/merge), CSV export in the same schema.
+- Screen `/outreach/clients/:id/leads`: search, filters (canton, source, tag, without email),
+  bulk delete, lead form with custom-field editor, import sheet with a report before importing.

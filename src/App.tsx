@@ -12,6 +12,7 @@ import { SimapPage } from './pages/SimapPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { OutreachPage } from './outreach/OutreachPage'
 import { OutreachClientPage } from './outreach/OutreachClientPage'
+import { OutreachLeadsPage } from './outreach/OutreachLeadsPage'
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="outreach" element={<OutreachPage />} />
         <Route path="outreach/clients/:id" element={<OutreachClientPage />} />
+        <Route path="outreach/clients/:id/leads" element={<OutreachLeadsPage />} />
         <Route path="*" element={<Navigate to="/companies" replace />} />
       </Route>
     </Routes>

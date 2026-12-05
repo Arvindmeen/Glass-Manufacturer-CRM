@@ -1,0 +1,4 @@
+company_name,uid,legal_form,address,canton,purpose,website,email,contact_name,source,research_note,tags,custom.tender_title,custom.tender_date,custom.awarding_authority
+Muster Bau AG,CHE-123.456.789,AG,"Bahnhofstrasse 1, 3011 Bern",BE,Planung und Ausführung von Bauarbeiten aller Art,https://musterbau.example,info@musterbau.example,Anna Muster,simap,Won the school renovation tender in Bern,bau;bern,Sanierung Schulhaus Kirchenfeld,2026-10-14,Stadt Bern
+Beispiel Gartenbau GmbH,CHE-987.654.321,GmbH,"Seeweg 5, 3600 Thun",BE,Gartenbau und Unterhalt von Grünanlagen,beispiel-garten.example,kontakt@beispiel-garten.example,,zefix,Website lists public-sector clients,garten,,,
+Demo Elektro AG,CHE-111.222.333,AG,"Industriestrasse 9, 8005 Zürich",ZH,Elektroinstallationen,https://demo-elektro.example,,Marco Demo,research,No generic email found on the website,elektro,,,

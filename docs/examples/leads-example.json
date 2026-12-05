@@ -1,0 +1,21 @@
+[
+  {
+    "company_name": "Muster Bau AG",
+    "uid": "CHE-123.456.789",
+    "legal_form": "AG",
+    "address": "Bahnhofstrasse 1, 3011 Bern",
+    "canton": "BE",
+    "purpose": "Planung und Ausführung von Bauarbeiten aller Art",
+    "website": "https://musterbau.example",
+    "email": "info@musterbau.example",
+    "contact_name": "Anna Muster",
+    "source": "simap",
+    "research_note": "Won the school renovation tender in Bern",
+    "tags": ["bau", "bern"],
+    "custom": {
+      "tender_title": "Sanierung Schulhaus Kirchenfeld",
+      "tender_date": "2026-10-14",
+      "awarding_authority": "Stadt Bern"
+    }
+  }
+]

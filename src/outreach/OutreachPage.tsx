@@ -11,7 +11,7 @@ import { setActiveClientId, useActiveClientId, useOutreach } from './store'
 export function OutreachPage() {
   const t = useT()
   const navigate = useNavigate()
-  const { clients, domains, secrets } = useOutreach()
+  const { clients, domains, secrets, leads } = useOutreach()
   const activeId = useActiveClientId()
   const [q, setQ] = useSearchQuery()
   const [creating, setCreating] = useState(false)
@@ -51,7 +51,7 @@ export function OutreachPage() {
               <div className="grow">
                 <div className="title">{c.name}</div>
                 <div className="sub">
-                  {[c.slug, t('out.domainCount', { n: own.length }), t('out.capacity', { n: capacity })].join(' · ')}
+                  {[c.slug, t('out.leadCount', { n: leads.filter((l) => l.clientId === c.id).length }), t('out.domainCount', { n: own.length }), t('out.capacity', { n: capacity })].join(' · ')}
                 </div>
               </div>
               <div className="chips" style={{ flexWrap: 'nowrap' }}>

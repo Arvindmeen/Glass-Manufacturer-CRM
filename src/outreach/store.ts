@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import type { OID, OutreachClient, OutreachDB, SecretStatus, SendingDomain } from './types'
+import type { Lead, OID, OutreachClient, OutreachDB, SecretStatus, SendingDomain } from './types'
+import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
 import { deleteSecret, storeSecret } from './secretBox'
 
@@ -24,7 +25,7 @@ function uid() {
   return crypto.randomUUID()
 }
 
-const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [] })
+const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [] })
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
@@ -34,6 +35,9 @@ function sanitize(raw: Partial<OutreachDB> | null | undefined): OutreachDB {
     clients: arr<OutreachClient>(raw.clients).filter((c) => c && typeof c.id === 'string').map((c) => ({ ...blankClient(), ...c })),
     domains: arr<SendingDomain>(raw.domains).filter((d) => d && typeof d.id === 'string' && typeof d.clientId === 'string'),
     secrets: arr<SecretStatus>(raw.secrets).filter((s) => s && typeof s.clientId === 'string'),
+    leads: arr<Lead>(raw.leads)
+      .filter((l) => l && typeof l.id === 'string' && typeof l.clientId === 'string')
+      .map((l) => ({ ...emptyLeadFields(), ...l, tags: arr<string>(l.tags), custom: l.custom && typeof l.custom === 'object' ? l.custom : {} })),
   }
 }
 
@@ -131,6 +135,7 @@ export function deleteClient(id: OID) {
     clients: db.clients.filter((c) => c.id !== id),
     domains: db.domains.filter((d) => d.clientId !== id),
     secrets: db.secrets.filter((s) => s.clientId !== id),
+    leads: db.leads.filter((l) => l.clientId !== id),
   })
   void deleteSecret(id, 'resend').catch(() => undefined)
   if (getActiveClientId() === id) setActiveClientId(null)
@@ -219,4 +224,43 @@ export async function removeResendKey(clientId: OID) {
   await deleteSecret(clientId, 'resend')
   const db = snap.db
   commit({ ...db, secrets: db.secrets.filter((s) => s.clientId !== clientId) })
+}
+
+/* ---------- leads ---------- */
+
+export function blankLead(clientId: OID): Lead {
+  const t = now()
+  return { id: uid(), clientId, ...emptyLeadFields(), source: 'manual', createdAt: t, updatedAt: t }
+}
+
+/** Another lead of the same client with this email (case-insensitive), if any. */
+export function findLeadByEmail(clientId: OID, email: string, exceptId?: OID) {
+  const e = email.trim().toLowerCase()
+  if (!e) return undefined
+  return snap.db.leads.find((l) => l.clientId === clientId && l.id !== exceptId && l.email === e)
+}
+
+export function saveLead(l: Lead): Lead {
+  const db = snap.db
+  const saved: Lead = { ...l, companyName: l.companyName.trim(), email: l.email.trim().toLowerCase(), canton: l.canton.trim().toUpperCase(), updatedAt: now() }
+  const exists = db.leads.some((x) => x.id === l.id)
+  commit({ ...db, leads: exists ? db.leads.map((x) => (x.id === l.id ? saved : x)) : [...db.leads, saved] })
+  return saved
+}
+
+export function deleteLeads(ids: OID[]) {
+  const gone = new Set(ids)
+  const db = snap.db
+  commit({ ...db, leads: db.leads.filter((l) => !gone.has(l.id)) })
+}
+
+/** Applies a plan from planImport() in one write. Returns the number of added and updated leads. */
+export function applyImport(clientId: OID, plan: ImportPlan) {
+  const db = snap.db
+  const t = now()
+  const updates = new Map<string, LeadFields>(plan.update.map((u) => [u.id, u.fields]))
+  const leads = db.leads.map((l) => (l.clientId === clientId && updates.has(l.id) ? { ...l, ...updates.get(l.id)!, updatedAt: t } : l))
+  const added: Lead[] = plan.add.map((f) => ({ ...f, id: uid(), clientId, createdAt: t, updatedAt: t }))
+  commit({ ...db, leads: [...leads, ...added] })
+  return { added: added.length, updated: updates.size }
 }
