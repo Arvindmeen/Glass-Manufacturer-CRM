@@ -13,6 +13,9 @@ import { SettingsPage } from './pages/SettingsPage'
 import { OutreachPage } from './outreach/OutreachPage'
 import { OutreachClientPage } from './outreach/OutreachClientPage'
 import { OutreachLeadsPage } from './outreach/OutreachLeadsPage'
+import { OutreachProductsPage } from './outreach/OutreachProductsPage'
+import { OutreachTemplatesPage } from './outreach/OutreachTemplatesPage'
+import { OutreachTemplateEditor } from './outreach/OutreachTemplateEditor'
 
 export default function App() {
   return (
@@ -33,6 +36,9 @@ export default function App() {
         <Route path="outreach" element={<OutreachPage />} />
         <Route path="outreach/clients/:id" element={<OutreachClientPage />} />
         <Route path="outreach/clients/:id/leads" element={<OutreachLeadsPage />} />
+        <Route path="outreach/clients/:id/products" element={<OutreachProductsPage />} />
+        <Route path="outreach/clients/:id/templates" element={<OutreachTemplatesPage />} />
+        <Route path="outreach/clients/:id/templates/:tid" element={<OutreachTemplateEditor />} />
         <Route path="*" element={<Navigate to="/companies" replace />} />
       </Route>
     </Routes>

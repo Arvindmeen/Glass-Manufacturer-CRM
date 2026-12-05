@@ -81,9 +81,40 @@ export interface Lead {
   updatedAt: string
 }
 
+export interface ProductLink {
+  label: string
+  url: string
+}
+
+export interface Product {
+  id: OID
+  clientId: OID
+  name: string
+  description: string
+  features: string[]
+  links: ProductLink[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** One email draft. Several templates in one campaign are rotated across leads as variants. */
+export interface Template {
+  id: OID
+  clientId: OID
+  name: string
+  subject: string
+  body: string
+  productId: OID | null
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export interface OutreachDB {
   clients: OutreachClient[]
   domains: SendingDomain[]
   secrets: SecretStatus[]
   leads: Lead[]
+  products: Product[]
+  templates: Template[]
 }

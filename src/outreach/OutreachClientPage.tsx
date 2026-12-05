@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ChevronRight, Pencil, Plus, Users } from 'lucide-react'
+import { ChevronRight, FileText, Package, Pencil, Plus, Users } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { PageHead, Section, toast } from '../components/ui'
 import { ClientForm, DomainForm } from './forms'
@@ -14,7 +14,7 @@ export function OutreachClientPage() {
   const { id } = useParams()
   const t = useT()
   const locale = useLocale()
-  const { clients, domains, secrets, leads } = useOutreach()
+  const { clients, domains, secrets, leads, products, templates } = useOutreach()
   const activeId = useActiveClientId()
   const [editing, setEditing] = useState(false)
   const [domainForm, setDomainForm] = useState<SendingDomain | 'new' | null>(null)
@@ -54,15 +54,23 @@ export function OutreachClientPage() {
         {client.archived && <span className="chip">{t('out.archived')}</span>}
       </PageHead>
 
-      <Section title={t('out.leads')}>
-        <Link className="list-item card" to={`/outreach/clients/${client.id}/leads`}>
-          <Users size={20} />
-          <div className="grow">
-            <div className="title">{t('out.openLeads')}</div>
-            <div className="sub">{t('out.leadCount', { n: leadCount })}</div>
-          </div>
-          <ChevronRight size={18} className="muted" />
-        </Link>
+      <Section title={t('out.workspace')}>
+        <div className="list card">
+          {[
+            { to: 'leads', icon: <Users size={20} />, title: t('out.leads'), sub: t('out.leadCount', { n: leadCount }) },
+            { to: 'products', icon: <Package size={20} />, title: t('out.products'), sub: t('out.productCount', { n: products.filter((p) => p.clientId === client.id).length }) },
+            { to: 'templates', icon: <FileText size={20} />, title: t('out.templates'), sub: t('out.templateCount', { n: templates.filter((x) => x.clientId === client.id).length }) },
+          ].map((row) => (
+            <Link key={row.to} className="list-item" to={`/outreach/clients/${client.id}/${row.to}`}>
+              {row.icon}
+              <div className="grow">
+                <div className="title">{row.title}</div>
+                <div className="sub">{row.sub}</div>
+              </div>
+              <ChevronRight size={18} className="muted" />
+            </Link>
+          ))}
+        </div>
       </Section>
 
       <Section title={t('out.section.sender')}>

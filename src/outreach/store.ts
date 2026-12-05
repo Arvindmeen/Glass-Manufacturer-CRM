@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Lead, OID, OutreachClient, OutreachDB, SecretStatus, SendingDomain } from './types'
+import type { Lead, OID, OutreachClient, OutreachDB, Product, SecretStatus, SendingDomain, Template } from './types'
 import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
 import { deleteSecret, storeSecret } from './secretBox'
@@ -25,7 +25,7 @@ function uid() {
   return crypto.randomUUID()
 }
 
-const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [] })
+const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [], products: [], templates: [] })
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
@@ -38,6 +38,12 @@ function sanitize(raw: Partial<OutreachDB> | null | undefined): OutreachDB {
     leads: arr<Lead>(raw.leads)
       .filter((l) => l && typeof l.id === 'string' && typeof l.clientId === 'string')
       .map((l) => ({ ...emptyLeadFields(), ...l, tags: arr<string>(l.tags), custom: l.custom && typeof l.custom === 'object' ? l.custom : {} })),
+    products: arr<Product>(raw.products)
+      .filter((p) => p && typeof p.id === 'string' && typeof p.clientId === 'string')
+      .map((p) => ({ ...p, description: p.description ?? '', features: arr<string>(p.features), links: arr(p.links) })),
+    templates: arr<Template>(raw.templates)
+      .filter((t) => t && typeof t.id === 'string' && typeof t.clientId === 'string')
+      .map((t) => ({ ...t, subject: t.subject ?? '', body: t.body ?? '', productId: t.productId ?? null, archived: !!t.archived })),
   }
 }
 
@@ -136,6 +142,8 @@ export function deleteClient(id: OID) {
     domains: db.domains.filter((d) => d.clientId !== id),
     secrets: db.secrets.filter((s) => s.clientId !== id),
     leads: db.leads.filter((l) => l.clientId !== id),
+    products: db.products.filter((p) => p.clientId !== id),
+    templates: db.templates.filter((t) => t.clientId !== id),
   })
   void deleteSecret(id, 'resend').catch(() => undefined)
   if (getActiveClientId() === id) setActiveClientId(null)
@@ -263,4 +271,49 @@ export function applyImport(clientId: OID, plan: ImportPlan) {
   const added: Lead[] = plan.add.map((f) => ({ ...f, id: uid(), clientId, createdAt: t, updatedAt: t }))
   commit({ ...db, leads: [...leads, ...added] })
   return { added: added.length, updated: updates.size }
+}
+
+/* ---------- products ---------- */
+
+export function blankProduct(clientId: OID): Product {
+  const t = now()
+  return { id: uid(), clientId, name: '', description: '', features: [], links: [], createdAt: t, updatedAt: t }
+}
+
+export function saveProduct(p: Product): Product {
+  const db = snap.db
+  const saved: Product = { ...p, name: p.name.trim(), updatedAt: now() }
+  const exists = db.products.some((x) => x.id === p.id)
+  commit({ ...db, products: exists ? db.products.map((x) => (x.id === p.id ? saved : x)) : [...db.products, saved] })
+  return saved
+}
+
+/** Templates pointing at the product keep working, without a default product. */
+export function deleteProduct(id: OID) {
+  const db = snap.db
+  commit({
+    ...db,
+    products: db.products.filter((p) => p.id !== id),
+    templates: db.templates.map((t) => (t.productId === id ? { ...t, productId: null } : t)),
+  })
+}
+
+/* ---------- templates ---------- */
+
+export function blankTemplate(clientId: OID, productId: OID | null = null): Template {
+  const t = now()
+  return { id: uid(), clientId, name: '', subject: '', body: '', productId, archived: false, createdAt: t, updatedAt: t }
+}
+
+export function saveTemplate(tpl: Template): Template {
+  const db = snap.db
+  const saved: Template = { ...tpl, name: tpl.name.trim(), updatedAt: now() }
+  const exists = db.templates.some((x) => x.id === tpl.id)
+  commit({ ...db, templates: exists ? db.templates.map((x) => (x.id === tpl.id ? saved : x)) : [...db.templates, saved] })
+  return saved
+}
+
+export function deleteTemplate(id: OID) {
+  const db = snap.db
+  commit({ ...db, templates: db.templates.filter((t) => t.id !== id) })
 }

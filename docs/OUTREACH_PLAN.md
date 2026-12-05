@@ -15,7 +15,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 |---|---|---|---|
 | 1 | Foundation: clients and sending domains | SQL schema (multi-tenant + RLS) for clients, members, domains, secrets; Outreach module shell; create/edit clients; sending domains (from name, from, reply-to, daily limit, subdomain check); per-client Resend key (write-only) | ✅ done |
 | 2 | Leads | Lead table (fixed fields + custom JSON), list/search/filter, edit, CSV/JSON import with per-client email dedup and an import report | ✅ done |
-| 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ⏳ |
+| 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ✅ done |
 | 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ⏳ |
 | 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ⏳ |
 | 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ⏳ |
@@ -52,3 +52,16 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   skip or update/merge), CSV export in the same schema.
 - Screen `/outreach/clients/:id/leads`: search, filters (canton, source, tag, without email),
   bulk delete, lead form with custom-field editor, import sheet with a report before importing.
+
+## Phase 3 details
+
+- `supabase/migrations/20261205000003_outreach_products_templates.sql`: `products`, `templates`, RLS.
+- `src/outreach/template.ts`: placeholder engine (required / fallback / optional-empty), context from
+  lead + product + client + sending domain, renders subject, plain text, HTML and a block structure
+  (React preview without innerHTML, Trusted-Types safe), collects links, flags missing and unknown
+  placeholders; `leadsMissing` checks every lead of the client.
+- Screens: `/outreach/clients/:id/products` (product form with features and links),
+  `/outreach/clients/:id/templates` (list, duplicate as variant B),
+  `/outreach/clients/:id/templates/:tid` (editor with placeholder palette, example draft, live preview
+  with a real lead, lead check showing which leads would be skipped). Test send comes in phase 5.
+- Syntax reference: [TEMPLATES.md](./TEMPLATES.md).
