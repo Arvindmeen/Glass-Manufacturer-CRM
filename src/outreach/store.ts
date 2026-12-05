@@ -1,0 +1,222 @@
+import { useSyncExternalStore } from 'react'
+import type { OID, OutreachClient, OutreachDB, SecretStatus, SendingDomain } from './types'
+import { normalizeDomain, slugify } from './validate'
+import { deleteSecret, storeSecret } from './secretBox'
+
+/*
+ * Local store for the outreach module (used until Supabase is connected in phase 4).
+ * Kept apart from the CRM data (src/store/db.ts) so neither can break the other.
+ * Shared between tabs over a BroadcastChannel; newest revision wins.
+ */
+const KEY = 'glasscrm:outreach:v1'
+const ACTIVE_KEY = 'glasscrm:outreach:active'
+
+interface Snapshot {
+  rev: number
+  db: OutreachDB
+}
+
+// Function declarations (hoisted): load() below runs at module start and needs them.
+function now() {
+  return new Date().toISOString()
+}
+function uid() {
+  return crypto.randomUUID()
+}
+
+const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [] })
+
+const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
+
+function sanitize(raw: Partial<OutreachDB> | null | undefined): OutreachDB {
+  if (!raw || typeof raw !== 'object') return empty()
+  return {
+    clients: arr<OutreachClient>(raw.clients).filter((c) => c && typeof c.id === 'string').map((c) => ({ ...blankClient(), ...c })),
+    domains: arr<SendingDomain>(raw.domains).filter((d) => d && typeof d.id === 'string' && typeof d.clientId === 'string'),
+    secrets: arr<SecretStatus>(raw.secrets).filter((s) => s && typeof s.clientId === 'string'),
+  }
+}
+
+function load(): Snapshot {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const s = JSON.parse(raw) as Snapshot
+      return { rev: Number(s.rev) || 0, db: sanitize(s.db) }
+    }
+  } catch {
+    // corrupt or blocked storage: start empty
+  }
+  return { rev: 0, db: empty() }
+}
+
+let snap = load()
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('glasscrm:outreach') : null
+channel?.addEventListener('message', (e: MessageEvent<Snapshot>) => {
+  if (!e.data || e.data.rev <= snap.rev) return
+  snap = { rev: e.data.rev, db: sanitize(e.data.db) }
+  emit()
+})
+
+function commit(next: OutreachDB) {
+  snap = { rev: snap.rev + 1, db: next }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(snap))
+  } catch {
+    window.dispatchEvent(new Event('glasscrm:storage-full'))
+  }
+  channel?.postMessage(snap)
+  emit()
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+export const useOutreach = () => useSyncExternalStore(subscribe, () => snap.db)
+export const getOutreach = () => snap.db
+
+/* ---------- clients ---------- */
+
+export function blankClient(): OutreachClient {
+  const t = now()
+  return {
+    id: uid(),
+    name: '',
+    slug: '',
+    companyName: '',
+    companyAddress: '',
+    website: '',
+    timezone: 'Europe/Zurich',
+    sendDays: [1, 2, 3, 4, 5],
+    sendStart: '08:00',
+    sendEnd: '17:00',
+    spacingMinSec: 60,
+    spacingMaxSec: 240,
+    maxPerRecipientDomainPerDay: null,
+    bouncePauseRate: 0.05,
+    complaintPauseRate: 0.003,
+    allowRepeatContact: false,
+    archived: false,
+    createdAt: t,
+    updatedAt: t,
+  }
+}
+
+/** A free slug based on the name: "acme", then "acme-2", … */
+export function suggestSlug(name: string, selfId?: OID) {
+  const base = slugify(name) || 'client'
+  const taken = new Set(snap.db.clients.filter((c) => c.id !== selfId).map((c) => c.slug))
+  let s = base.length < 2 ? `${base}-1` : base
+  for (let i = 2; taken.has(s); i++) s = `${base}-${i}`
+  return s
+}
+
+export function saveClient(c: OutreachClient): OutreachClient {
+  const db = snap.db
+  const saved: OutreachClient = { ...c, name: c.name.trim(), updatedAt: now() }
+  const exists = db.clients.some((x) => x.id === c.id)
+  commit({ ...db, clients: exists ? db.clients.map((x) => (x.id === c.id ? saved : x)) : [...db.clients, saved] })
+  return saved
+}
+
+/** Removes the client and everything scoped to it (domains, secrets). */
+export function deleteClient(id: OID) {
+  const db = snap.db
+  commit({
+    clients: db.clients.filter((c) => c.id !== id),
+    domains: db.domains.filter((d) => d.clientId !== id),
+    secrets: db.secrets.filter((s) => s.clientId !== id),
+  })
+  void deleteSecret(id, 'resend').catch(() => undefined)
+  if (getActiveClientId() === id) setActiveClientId(null)
+}
+
+/* ---------- active client (workspace switcher) ---------- */
+
+const activeListeners = new Set<() => void>()
+let active: string | null = (() => {
+  try {
+    return localStorage.getItem(ACTIVE_KEY)
+  } catch {
+    return null
+  }
+})()
+
+export const getActiveClientId = () => active
+export function setActiveClientId(id: OID | null) {
+  active = id
+  try {
+    if (id) localStorage.setItem(ACTIVE_KEY, id)
+    else localStorage.removeItem(ACTIVE_KEY)
+  } catch {
+    // ignore
+  }
+  activeListeners.forEach((l) => l())
+}
+export const useActiveClientId = () =>
+  useSyncExternalStore(
+    (l) => {
+      activeListeners.add(l)
+      return () => activeListeners.delete(l)
+    },
+    () => active,
+  )
+
+/* ---------- sending domains ---------- */
+
+export function blankDomain(clientId: OID): SendingDomain {
+  const t = now()
+  return {
+    id: uid(),
+    clientId,
+    domain: '',
+    fromName: '',
+    fromEmail: '',
+    replyTo: '',
+    dailyLimit: 30,
+    providerStatus: 'pending',
+    active: true,
+    createdAt: t,
+    updatedAt: t,
+  }
+}
+
+export function saveDomain(d: SendingDomain): SendingDomain {
+  const db = snap.db
+  const saved: SendingDomain = {
+    ...d,
+    domain: normalizeDomain(d.domain),
+    fromEmail: d.fromEmail.trim().toLowerCase(),
+    replyTo: d.replyTo.trim().toLowerCase(),
+    fromName: d.fromName.trim(),
+    updatedAt: now(),
+  }
+  const exists = db.domains.some((x) => x.id === d.id)
+  commit({ ...db, domains: exists ? db.domains.map((x) => (x.id === d.id ? saved : x)) : [...db.domains, saved] })
+  return saved
+}
+
+export function deleteDomain(id: OID) {
+  const db = snap.db
+  commit({ ...db, domains: db.domains.filter((d) => d.id !== id) })
+}
+
+/* ---------- provider key ---------- */
+
+export async function setResendKey(clientId: OID, key: string) {
+  await storeSecret(clientId, 'resend', key)
+  const db = snap.db
+  const status: SecretStatus = { clientId, provider: 'resend', keyHint: key.slice(-4), updatedAt: now() }
+  commit({ ...db, secrets: [...db.secrets.filter((s) => s.clientId !== clientId), status] })
+}
+
+export async function removeResendKey(clientId: OID) {
+  await deleteSecret(clientId, 'resend')
+  const db = snap.db
+  commit({ ...db, secrets: db.secrets.filter((s) => s.clientId !== clientId) })
+}

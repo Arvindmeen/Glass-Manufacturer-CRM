@@ -8,6 +8,7 @@ import {
   Menu,
   Mic,
   Radar,
+  Send,
   Settings,
   Users,
   Landmark,
@@ -32,6 +33,7 @@ const secondary: NavItem[] = [
   { to: '/knowledge', label: 'nav.knowledge', icon: <BookOpen size={20} /> },
   { to: '/leads', label: 'nav.leads', icon: <Radar size={20} /> },
   { to: '/simap', label: 'nav.simap', icon: <Landmark size={20} /> },
+  { to: '/outreach', label: 'nav.outreach', icon: <Send size={20} /> },
   { to: '/settings', label: 'nav.settings', icon: <Settings size={20} /> },
 ]
 

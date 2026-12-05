@@ -1,0 +1,43 @@
+# Outreach tool: delivery plan (10 phases)
+
+Multi-client email outreach: lead research → templated emails → throttled sending via Resend.
+Lives in the same app as a new **Outreach** module (`/outreach`). The existing CRM screens
+(companies, people, tasks, inbox, knowledge, leads, simap, settings) are not changed.
+
+Stack target: Supabase (auth + Postgres + edge functions + cron). Until a Supabase project is
+connected, the module runs on a local browser store with the same shape as the SQL tables, so
+every phase can be used and tested right away.
+
+Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/config.ts`
+(set to `true` to turn it back on).
+
+| # | Phase | Main result | Status |
+|---|---|---|---|
+| 1 | Foundation: clients and sending domains | SQL schema (multi-tenant + RLS) for clients, members, domains, secrets; Outreach module shell; create/edit clients; sending domains (from name, from, reply-to, daily limit, subdomain check); per-client Resend key (write-only) | ✅ done |
+| 2 | Leads | Lead table (fixed fields + custom JSON), list/search/filter, edit, CSV/JSON import with per-client email dedup and an import report | ⏳ |
+| 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ⏳ |
+| 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ⏳ |
+| 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ⏳ |
+| 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ⏳ |
+| 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ⏳ |
+| 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ⏳ |
+| 9 | Reply tracking | Written evaluation first (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ⏳ |
+| 10 | Lead research workflow + acceptance | Claude Code command in the repo (`/lead-research`): Zefix/Handelsregister search by purpose, web search per company, output CSV/JSON in the import schema with `source` + `research_note`, no paid LLM API; end-to-end acceptance tests (200 leads / 30 per day, suppression never sent, dashboard refresh) | ⏳ |
+
+## Acceptance criteria → phase
+
+- New client + domain + product + two templates in under 10 minutes → phases 1, 3
+- Research file imports without manual edits → phases 2, 10
+- 200 leads at 30/day/domain sends exactly up to the limit and continues next day → phase 6
+- Suppressed addresses never receive email → phases 6, 7
+- Dashboard shows bounce rate and clicks per link, refreshed every few minutes → phase 8
+
+## Phase 1 details
+
+- `supabase/migrations/20261205000001_outreach_foundation.sql`: `clients`, `client_members`,
+  `sending_domains`, `client_secrets`; helper `is_client_member()`; RLS on every table, secrets
+  readable by the service role only.
+- `src/outreach/`: types, local store (`glasscrm:outreach:v1`), validation, encrypted secret box
+  for the Resend key (local mode only; moves server-side in phase 4).
+- Screens: `/outreach` (client list + create), `/outreach/clients/:id` (client settings,
+  sending domains, Resend key status).

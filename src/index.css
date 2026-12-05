@@ -746,3 +746,13 @@ a.chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 .segmented.scroll-x::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 .segmented.scroll-x::-webkit-scrollbar-track { background: transparent; }
 @media (min-width: 900px) { .segmented.scroll-x { padding-bottom: 3px; } }
+
+/* ---------- outreach ---------- */
+.card.kv { padding: 4px 14px; }
+.kv-row { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+.kv-row:last-child { border-bottom: 0; }
+.kv-row > span:last-child { white-space: pre-line; overflow-wrap: anywhere; }
+.form-heading { font-size: 0.85rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; margin-top: 6px; }
+.check-row { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+@media (max-width: 699px) { .kv-row { grid-template-columns: 1fr; gap: 2px; } }
