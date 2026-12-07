@@ -21,7 +21,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ✅ done (setup: SUPABASE_SETUP.md §6) |
 | 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ✅ done (setup: SUPABASE_SETUP.md §7) |
 | 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ✅ |
-| 9 | Reply tracking | Written evaluation first (see `docs/REPLY_TRACKING_EVALUATION.md`) (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ⏳ |
+| 9 | Reply tracking | Written evaluation first (see `docs/REPLY_TRACKING_EVALUATION.md`) (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ✅ (Resend inbound) |
 | 10 | Lead research workflow + acceptance | Claude Code command in the repo (`/lead-research`): Zefix/Handelsregister search by purpose, web search per company, output CSV/JSON in the import schema with `source` + `research_note`, no paid LLM API; end-to-end acceptance tests (200 leads / 30 per day, suppression never sent, dashboard refresh) | ⏳ |
 
 ## Acceptance criteria → phase
@@ -136,3 +136,20 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 - Per-lead timeline: lead form → "History" lists every email to the lead (test emails too) with deliveries, bounces,
   clicks and unsubscribes.
 - Numbers are computed in `src/outreach/stats.ts` (tested in `stats.test.ts`). No migration or function changes.
+
+## Phase 9 details
+
+- Decision: Resend inbound (see `docs/REPLY_TRACKING_EVALUATION.md`).
+- Migration `20261207000010_outreach_replies.sql`: `replies` table, `messages.replied_at`,
+  `sending_domains.receive_replies / forward_to`.
+- Per sending domain: switch "Track replies (Resend inbound)" + forward address (default the Reply-To). Then every
+  campaign and test email gets the Reply-To `r-<message id>-<signature>@<sending subdomain>`.
+- `resend-webhook` handles `email.received` (`inbound.ts`): fetches the email from Resend, matches it by the signed
+  reply address (fallback: sender = a recipient of the last 180 days), detects automatic replies (RFC 3834 headers,
+  DE/EN/FR/IT subjects), stores it, logs a `replied` / `auto_reply` event, sets `replied_at`, stops the lead's queued
+  emails (skip reason "replied") and forwards it to the client's mailbox from the sending domain with the lead as
+  Reply-To (original attached as `original.eml` when it has attachments). Events of forwards are ignored.
+- Dashboard: reply rate tile and column (campaign, variant), latest replies list; campaign detail: replied count
+  and chip; lead history and per-email log: replies with the text snippet.
+- Setup per client: MX record from Resend (Domains → domain → Receiving) on the sending subdomain, tick
+  `email.received` on the existing webhook, switch on "Track replies" on the domain.

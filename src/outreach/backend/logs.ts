@@ -23,6 +23,7 @@ export interface MessageRow {
   openedAt: string | null
   bouncedAt: string | null
   complainedAt: string | null
+  repliedAt: string | null
   bounceType: string
 }
 
@@ -51,6 +52,7 @@ const toMessage = (r: Record<string, unknown>): MessageRow => ({
   openedAt: (r.opened_at as string | null) ?? null,
   bouncedAt: (r.bounced_at as string | null) ?? null,
   complainedAt: (r.complained_at as string | null) ?? null,
+  repliedAt: (r.replied_at as string | null) ?? null,
   bounceType: String(r.bounce_type ?? ''),
 })
 
@@ -85,7 +87,7 @@ export async function loadMessageLog(messageId: string): Promise<{ message: Mess
   if (message.status === 'failed') entries.push({ at: message.sentAt ?? message.createdAt, type: 'failed', detail: message.error })
   for (const e of (ev.data ?? []) as { type: string; occurred_at: string; data: Record<string, unknown> }[]) {
     const bounce = e.data?.bounce as { type?: string; message?: string } | undefined
-    const detail = e.type === 'bounced' ? [bounce?.type, bounce?.message].filter(Boolean).join(' – ') : e.type === 'clicked' ? String(e.data?.link ?? '') : e.type === 'unsubscribed' ? String(e.data?.via ?? '') : ''
+    const detail = e.type === 'bounced' ? [bounce?.type, bounce?.message].filter(Boolean).join(' – ') : e.type === 'clicked' ? String(e.data?.link ?? '') : e.type === 'unsubscribed' ? String(e.data?.via ?? '') : e.type === 'replied' || e.type === 'auto_reply' ? String(e.data?.snippet ?? '') : ''
     entries.push({ at: e.occurred_at, type: e.type, detail })
   }
   for (const c of (cl.data ?? []) as { url: string; clicked_at: string }[]) entries.push({ at: c.clicked_at, type: 'link_click', detail: c.url })
@@ -106,6 +108,51 @@ export interface StatsData {
   clicks: { messageId: string; linkIndex: number; url: string; at: string }[]
   /** Message ids with an unsubscribe event. */
   unsubscribed: Set<string>
+  /** Replies received in the period (newest first). */
+  replies: ReplyRow[]
+}
+
+export interface ReplyRow {
+  id: string
+  messageId: string | null
+  campaignId: string | null
+  leadId: string | null
+  templateId: string | null
+  fromEmail: string
+  fromName: string
+  subject: string
+  snippet: string
+  autoReply: boolean
+  forwardedTo: string
+  forwardError: string
+  receivedAt: string
+}
+
+const toReply = (r: Record<string, unknown>): ReplyRow => ({
+  id: String(r.id),
+  messageId: (r.message_id as string | null) ?? null,
+  campaignId: (r.campaign_id as string | null) ?? null,
+  leadId: (r.lead_id as string | null) ?? null,
+  templateId: (r.template_id as string | null) ?? null,
+  fromEmail: String(r.from_email ?? ''),
+  fromName: String(r.from_name ?? ''),
+  subject: String(r.subject ?? ''),
+  snippet: String(r.snippet ?? ''),
+  autoReply: Boolean(r.auto_reply),
+  forwardedTo: String(r.forwarded_to ?? ''),
+  forwardError: String(r.forward_error ?? ''),
+  receivedAt: String(r.received_at ?? ''),
+})
+
+/** Replies of a period (table may be missing before migration 10: then none). */
+async function loadReplies(q: StatsQuery): Promise<ReplyRow[]> {
+  const sb = await getSupabase()
+  let r = sb.from('replies').select('*').gte('received_at', q.from).lt('received_at', q.to)
+  if (q.clientId) r = r.eq('client_id', q.clientId)
+  if (q.campaignId) r = r.eq('campaign_id', q.campaignId)
+  const { data, error } = await r.order('received_at', { ascending: false }).limit(200)
+  if (error) return []
+  return (data ?? []).map(toReply)
 }
 
 async function pages<T>(fetchPage: (from: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
@@ -128,7 +175,8 @@ export async function loadStats(q: StatsQuery): Promise<StatsData> {
     return r.order('created_at').range(from, from + 999)
   })
   const messages = rows.map(toMessage)
-  if (!messages.length) return { messages, clicks: [], unsubscribed: new Set() }
+  const replies = await loadReplies(q)
+  if (!messages.length) return { messages, clicks: [], unsubscribed: new Set(), replies }
   // clicks and unsubscribes happen after the email was created: same start, no end
   const [clickRows, unsubRows] = await Promise.all([
     pages<{ message_id: string; link_index: number; url: string; clicked_at: string }>((from) => {
@@ -147,6 +195,7 @@ export async function loadStats(q: StatsQuery): Promise<StatsData> {
     messages,
     clicks: clickRows.filter((c) => ids.has(c.message_id)).map((c) => ({ messageId: c.message_id, linkIndex: c.link_index, url: c.url, at: c.clicked_at })),
     unsubscribed: new Set(unsubRows.map((u) => u.message_id).filter((id) => ids.has(id))),
+    replies,
   }
 }
 

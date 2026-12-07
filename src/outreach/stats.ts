@@ -9,6 +9,8 @@ export interface StatMessage {
   templateId: string | null
   status: string
   openedAt: string | null
+  /** First real (not automatic) reply. */
+  repliedAt?: string | null
   links: { url: string; label: string }[]
 }
 
@@ -34,6 +36,8 @@ export interface Totals {
   complained: number
   unsubscribed: number
   opened: number
+  /** Emails with a real reply. */
+  replied: number
   /** Emails with at least one link click. */
   clicked: number
   clicks: number
@@ -41,7 +45,7 @@ export interface Totals {
 
 const HANDED = new Set(['sent', 'delivered', 'bounced', 'complained'])
 
-export const emptyTotals = (): Totals => ({ sent: 0, simulated: 0, failed: 0, delivered: 0, bounced: 0, complained: 0, unsubscribed: 0, opened: 0, clicked: 0, clicks: 0 })
+export const emptyTotals = (): Totals => ({ sent: 0, simulated: 0, failed: 0, delivered: 0, bounced: 0, complained: 0, unsubscribed: 0, opened: 0, replied: 0, clicked: 0, clicks: 0 })
 
 export function totals(messages: StatMessage[], clicks: StatClick[], unsubscribed: Set<string>): Totals {
   const t = emptyTotals()
@@ -61,6 +65,7 @@ export function totals(messages: StatMessage[], clicks: StatClick[], unsubscribe
     if (m.status === 'bounced') t.bounced++
     if (m.status === 'complained') t.complained++
     if (m.openedAt && HANDED.has(m.status)) t.opened++
+    if (m.repliedAt && m.status !== 'simulated') t.replied++
     if (unsubscribed.has(m.id)) t.unsubscribed++
     if (clickedIds.has(m.id)) t.clicked++
   }

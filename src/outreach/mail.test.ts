@@ -37,7 +37,7 @@ const client = (): OutreachClient => ({
   archived: false, createdAt: '', updatedAt: '',
 })
 const domain: SendingDomain = {
-  id: 'd1', clientId: 'c1', domain: 'mail.acme.ch', fromName: 'Anna "A" Muster', fromEmail: 'anna@mail.acme.ch', replyTo: 'anna@acme.ch',
+  id: 'd1', clientId: 'c1', domain: 'mail.acme.ch', fromName: 'Anna "A" Muster', fromEmail: 'anna@mail.acme.ch', replyTo: 'anna@acme.ch', receiveReplies: false, forwardTo: '',
   dailyLimit: 30, providerStatus: 'verified', active: true, createdAt: '', updatedAt: '',
 }
 

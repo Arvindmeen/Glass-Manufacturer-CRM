@@ -3,9 +3,11 @@
 // signing secret, saved in the app as "resend_webhook"). Checks the Svix signature, logs the
 // event per email, updates the message status, puts hard bounces and complaints on the client's
 // suppression list and pauses the campaign when its bounce or complaint rate passes the limit.
+// email.received (replies through Resend inbound) is handled in inbound.ts.
 import { adminClient, json, UUID_RE } from '../_shared/http.ts'
 import { nextStatus, parseEvent, pauseDecision, verifyWebhook, type ResendEvent } from '../_shared/outreach/webhook.ts'
 import { clientFromRow } from '../_shared/outreach/rows.ts'
+import { handleInbound } from './inbound.ts'
 
 const COUNTED = ['sent', 'delivered', 'bounced', 'complained']
 
@@ -32,6 +34,11 @@ Deno.serve(async (req): Promise<Response> => {
     } catch {
       return json({ error: 'bad_json' }, 400)
     }
+    if (raw.type === 'email.received') return await handleInbound(admin, clientId, raw)
+    // events of forwarded replies are not campaign emails
+    const tags = raw.data?.tags
+    const kindTag = Array.isArray(tags) ? (tags as { name?: string; value?: string }[]).find((x) => x?.name === 'kind')?.value : (tags as Record<string, string> | undefined)?.kind
+    if (kindTag === 'reply_forward') return json({ ok: true, ignored: 'reply_forward' })
     const ev = parseEvent(raw)
     if (!ev) return json({ ok: true, ignored: raw.type ?? 'unknown' })
 

@@ -358,9 +358,10 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
       if (m.status === 'bounced') a.bounced++
       if (m.status === 'complained') a.complained++
       if (m.openedAt) a.opened++
+      if (m.repliedAt) a.replied++
       return a
     },
-    { delivered: 0, bounced: 0, complained: 0, opened: 0 },
+    { delivered: 0, bounced: 0, complained: 0, opened: 0, replied: 0 },
   )
   const handed = [...messages.values()].filter((m) => ['sent', 'delivered', 'bounced', 'complained'].includes(m.status)).length
   const rate = (x: number) => (handed ? `${((x / handed) * 100).toFixed(1)}%` : '—')
@@ -460,6 +461,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
               <Stat label={t('out.ev.delivered')} value={`${delivery.delivered}`} tone="ok" />
               <Stat label={`${t('out.ev.bounced')} · ${rate(delivery.bounced)}`} value={delivery.bounced} tone={delivery.bounced ? 'danger' : ''} />
               <Stat label={`${t('out.ev.complained')} · ${rate(delivery.complained)}`} value={delivery.complained} tone={delivery.complained ? 'danger' : ''} />
+              <Stat label={`${t('out.ev.replied')} · ${rate(delivery.replied)}`} value={delivery.replied} tone={delivery.replied ? 'primary' : ''} />
               <Stat label={t('out.log.opensIndicator')} value={delivery.opened} />
             </div>
           )}
@@ -501,6 +503,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
                 </div>
                 {(() => {
                   const m = messages.get(r.id)
+                  if (m?.repliedAt) return <span className="chip primary">{t('out.ev.replied')}</span>
                   if (!m || !['delivered', 'bounced', 'complained'].includes(m.status)) return null
                   return <span className={`chip ${m.status === 'delivered' ? 'ok' : 'danger'}`}>{t(`out.ev.${m.status as 'delivered' | 'bounced' | 'complained'}`)}</span>
                 })()}

@@ -11,7 +11,7 @@ export function campaignCounts(rs: Recipient[]) {
 
 export const statusTone = (s: CampaignStatus) => (s === 'running' ? 'primary' : s === 'paused' ? 'warn' : s === 'completed' ? 'ok' : '')
 
-const REASONS = ['no_email', 'duplicate', 'suppressed', 'already_contacted', 'missing', 'unknown', 'lead_deleted', 'template_deleted'] as const
+const REASONS = ['no_email', 'duplicate', 'suppressed', 'already_contacted', 'missing', 'unknown', 'lead_deleted', 'template_deleted', 'replied'] as const
 
 /** "missing:company.name,contact.name" → readable text. */
 export function skipText(t: (k: TKey, v?: Record<string, string | number>) => string, reason: string) {
@@ -33,8 +33,8 @@ export function pauseText(t: (k: TKey, v?: Record<string, string | number>) => s
 export const fmtDateTime = (iso: string, locale: string, short = false) =>
   new Date(iso).toLocaleString(locale, { dateStyle: short ? 'short' : 'medium', timeStyle: 'short' })
 
-const EVENTS = ['created', 'handed_over', 'simulated', 'failed', 'sent', 'delivered', 'delivery_delayed', 'bounced', 'complained', 'opened', 'clicked', 'link_click', 'unsubscribed'] as const
-export const EVENT_TONE: Record<string, string> = { delivered: 'ok', bounced: 'danger', complained: 'danger', failed: 'danger', unsubscribed: 'warn', link_click: 'primary', clicked: 'primary', delivery_delayed: 'warn' }
+const EVENTS = ['created', 'handed_over', 'simulated', 'failed', 'sent', 'delivered', 'delivery_delayed', 'bounced', 'complained', 'opened', 'clicked', 'link_click', 'unsubscribed', 'replied', 'auto_reply'] as const
+export const EVENT_TONE: Record<string, string> = { delivered: 'ok', bounced: 'danger', complained: 'danger', failed: 'danger', unsubscribed: 'warn', link_click: 'primary', clicked: 'primary', delivery_delayed: 'warn', replied: 'ok' }
 
 /** Readable name of a message event type (timeline entries). */
 export const eventLabel = (t: (k: TKey) => string, type: string) =>

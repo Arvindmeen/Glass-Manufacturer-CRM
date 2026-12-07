@@ -143,7 +143,7 @@ export function OutreachClientPage() {
               <div className="grow">
                 <div className="title">{d.domain}</div>
                 <div className="sub">
-                  {[d.fromName ? `${d.fromName} <${d.fromEmail}>` : d.fromEmail, d.replyTo && `↩ ${d.replyTo}`].filter(Boolean).join(' · ')}
+                  {[d.fromName ? `${d.fromName} <${d.fromEmail}>` : d.fromEmail, d.replyTo && `↩ ${d.replyTo}`, d.receiveReplies && t('out.f.repliesTracked')].filter(Boolean).join(' · ')}
                 </div>
               </div>
               <div className="chips" style={{ flexWrap: 'nowrap' }}>

@@ -9,7 +9,7 @@ const client = (o: Partial<OutreachClient> = {}): OutreachClient => ({
   archived: false, createdAt: '', updatedAt: '', ...o,
 })
 const domain = (o: Partial<SendingDomain> = {}): SendingDomain => ({
-  id: 'd1', clientId: 'c1', domain: 'mail.acme.ch', fromName: 'Acme', fromEmail: 'hello@mail.acme.ch', replyTo: '',
+  id: 'd1', clientId: 'c1', domain: 'mail.acme.ch', fromName: 'Acme', fromEmail: 'hello@mail.acme.ch', replyTo: '', receiveReplies: false, forwardTo: '',
   dailyLimit: 30, providerStatus: 'pending', active: true, createdAt: '', updatedAt: '', ...o,
 })
 

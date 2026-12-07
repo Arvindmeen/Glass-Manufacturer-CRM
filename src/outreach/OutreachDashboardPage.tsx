@@ -87,6 +87,8 @@ export function OutreachDashboardPage() {
   /* ---------- results of the period ---------- */
   const msgs = useMemo(() => data?.messages ?? [], [data])
   const clicks = useMemo(() => data?.clicks ?? [], [data])
+  const replies = data?.replies ?? []
+  const leadName = new Map(db.leads.map((l) => [l.id, l.companyName]))
   const unsub = useMemo(() => data?.unsubscribed ?? new Set<string>(), [data])
   const all = useMemo(() => totals(msgs, clicks, unsub), [msgs, clicks, unsub])
   const variants = useMemo(() => byVariant(msgs, clicks, unsub), [msgs, clicks, unsub])
@@ -221,6 +223,31 @@ export function OutreachDashboardPage() {
             </Section>
           )}
 
+          <Section title={t('out.dash.replies')}>
+            {replies.length === 0 ? (
+              <div className="empty">{t('out.dash.noReplies')}</div>
+            ) : (
+              <div className="list">
+                {replies.slice(0, 50).map((r) => (
+                  <div key={r.id} className="list-item" style={{ cursor: 'default' }}>
+                    <div className="grow">
+                      <div className="title">
+                        {(r.leadId && leadName.get(r.leadId)) || r.fromName || r.fromEmail}{' '}
+                        <span className="muted small">· {fmtDateTime(r.receivedAt, locale, true)}</span>
+                      </div>
+                      <div className="sub">
+                        {[r.fromEmail, r.campaignId ? campaignName.get(r.campaignId) : r.messageId ? '' : t('out.dash.unmatched'), r.subject].filter(Boolean).join(' · ')}
+                      </div>
+                      {r.snippet && <div className="small" style={{ marginTop: 4 }}>{r.snippet}</div>}
+                      {r.forwardError && <div className="small warn">{t('out.dash.notForwarded', { reason: r.forwardError })}</div>}
+                    </div>
+                    <span className={`chip ${r.autoReply ? '' : 'primary'}`}>{r.autoReply ? t('out.dash.autoReply') : t('out.ev.replied')}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+
           <Section title={t('out.dash.links')}>
             {links.length === 0 ? (
               <div className="empty">{t('out.dash.noClicks')}</div>
@@ -265,6 +292,7 @@ function ResultTiles({ s }: { s: Totals }) {
       <Stat label={`${t('out.ev.bounced')} · ${pct(rate(s.bounced, s))}`} value={s.bounced} tone={s.bounced ? 'danger' : ''} />
       <Stat label={`${t('out.ev.complained')} · ${pct(rate(s.complained, s), 2)}`} value={s.complained} tone={s.complained ? 'danger' : ''} />
       <Stat label={`${t('out.ev.unsubscribed')} · ${pct(rate(s.unsubscribed, s))}`} value={s.unsubscribed} tone={s.unsubscribed ? 'warn' : ''} />
+      <Stat label={`${t('out.dash.replied')} · ${pct(rate(s.replied, s))}`} value={s.replied} tone={s.replied ? 'primary' : ''} />
       <Stat label={`${t('out.dash.clickedEmails')} · ${pct(rate(s.clicked, s))}`} value={s.clicked} />
       <Stat label={t('out.dash.clicksTotal')} value={s.clicks} />
       <Stat label={`${t('out.ev.opened')} · ${pct(rate(s.opened, s))}`} value={s.opened} hint={t('out.log.openNote')} />
@@ -286,6 +314,7 @@ function RateTable({ rows }: { rows: { key: string; name: string; s: Totals }[] 
             <th className="num">{t('out.ev.bounced')}</th>
             <th className="num">{t('out.dash.complaintsShort')}</th>
             <th className="num">{t('out.dash.unsubShort')}</th>
+            <th className="num">{t('out.dash.replied')}</th>
             <th className="num">{t('out.dash.clickedEmails')}</th>
             <th className="num" title={t('out.log.openNote')}>
               {t('out.dash.opensShort')}
@@ -304,6 +333,7 @@ function RateTable({ rows }: { rows: { key: string; name: string; s: Totals }[] 
               <td className="num">{pct(rate(s.bounced, s))}</td>
               <td className="num">{pct(rate(s.complained, s), 2)}</td>
               <td className="num">{pct(rate(s.unsubscribed, s))}</td>
+              <td className="num">{pct(rate(s.replied, s))}</td>
               <td className="num">{pct(rate(s.clicked, s))}</td>
               <td className="num muted">{pct(rate(s.opened, s), 0)}</td>
             </tr>

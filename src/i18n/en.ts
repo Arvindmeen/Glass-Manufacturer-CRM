@@ -617,6 +617,21 @@ export const en = {
   'out.lead.noHistory': "No emails were sent to this lead yet.",
   'out.lead.historyCount': "{n} emails",
   'out.lead.testEmail': "Test email",
+  'out.f.receiveReplies': "Track replies (Resend inbound)",
+  'out.f.forwardTo': "Forward replies to",
+  'out.f.repliesTracked': "replies tracked",
+  'out.hint.receiveReplies': "Add the MX record that Resend shows under Domains → {domain} → Receiving, and tick \"email.received\" on the client webhook. Emails then get a unique reply address on {domain}; replies are logged, stop further emails to the lead and are forwarded to the address below (empty = Reply-To).",
+  'out.err.forwardLoop': "Must not be on the sending domain itself (it would loop)",
+  'out.err.forwardNeeded': "Enter a forward address or a Reply-To",
+  'out.ev.replied': "Replied",
+  'out.ev.auto_reply': "Automatic reply",
+  'out.skip.replied': "Lead has replied",
+  'out.dash.replied': "Replied",
+  'out.dash.replies': "Latest replies",
+  'out.dash.noReplies': "No replies in this period.",
+  'out.dash.autoReply': "automatic",
+  'out.dash.notForwarded': "not forwarded: {reason}",
+  'out.dash.unmatched': "not matched to an email",
 }
 
 export type TKey = keyof typeof en

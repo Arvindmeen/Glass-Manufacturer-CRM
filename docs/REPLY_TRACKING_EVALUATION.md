@@ -1,6 +1,6 @@
 # Phase 9 – Reply tracking: Resend inbound vs. IMAP polling
 
-Written 2026-12-07. Status: **waiting for the owner's decision** (nothing built yet).
+Written 2026-12-07. Status: **decided 2026-12-07: option A (Resend inbound), built in phase 9.**
 
 ## What phase 9 must do
 

@@ -6,7 +6,7 @@ const m = (id: string, status: string, templateId = 'A', openedAt: string | null
 
 const messages = [
   m('1', 'delivered', 'A', '2026-12-07T10:00:00Z'),
-  m('2', 'delivered', 'A'),
+  { ...m('2', 'delivered', 'A'), repliedAt: '2026-12-07T12:00:00Z' },
   m('3', 'bounced', 'B'),
   m('4', 'complained', 'B', '2026-12-07T11:00:00Z'),
   m('5', 'sent', 'B'),
@@ -24,7 +24,7 @@ const clicks: StatClick[] = [
 describe('dashboard stats', () => {
   it('counts totals and rates over handed-over emails', () => {
     const t = totals(messages, clicks, new Set(['2']))
-    expect(t).toEqual({ sent: 5, simulated: 1, failed: 1, delivered: 3, bounced: 1, complained: 1, unsubscribed: 1, opened: 2, clicked: 2, clicks: 4 })
+    expect(t).toEqual({ sent: 5, simulated: 1, failed: 1, delivered: 3, bounced: 1, complained: 1, unsubscribed: 1, opened: 2, replied: 1, clicked: 2, clicks: 4 })
     expect(pct(rate(t.bounced, t))).toBe('20.0%')
     expect(pct(rate(1, { ...t, sent: 0 }))).toBe('—')
   })

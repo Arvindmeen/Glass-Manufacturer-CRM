@@ -16,6 +16,8 @@ export interface OutgoingEmail {
   tags: Record<string, string>
   /** Same key = the provider sends at most once (safe retries). */
   idempotencyKey?: string
+  /** Files, base64 content (used when forwarding a reply with its original). */
+  attachments?: { filename: string; content: string; contentType?: string }[]
 }
 
 export type SendResult =

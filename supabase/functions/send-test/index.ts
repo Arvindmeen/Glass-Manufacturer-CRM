@@ -7,6 +7,7 @@ import { buildContext, renderTemplate } from '../_shared/outreach/template.ts'
 import { composeEmail, footerProblems } from '../_shared/outreach/compose.ts'
 import { ResendProvider } from '../_shared/outreach/resend.ts'
 import { clickToken, unsubscribeToken } from '../_shared/outreach/tokens.ts'
+import { replyAddress } from '../_shared/outreach/replies.ts'
 
 const TEST_SENDS_PER_HOUR = 20
 
@@ -78,6 +79,7 @@ Deno.serve(async (req): Promise<Response> => {
       oneClickUrl: `${functionsUrl()}/unsubscribe?t=${ut}`,
       clickUrls,
       subjectPrefix: '[Test] ',
+      replyTo: domain.receiveReplies ? await replyAddress(secret, messageId, domain.domain) : undefined,
     })
 
     const result = await new ResendProvider(key).send(email)

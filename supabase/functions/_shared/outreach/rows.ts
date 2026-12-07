@@ -26,7 +26,7 @@ export function fromRow<T>(row: Record<string, unknown>, keep: (keyof T)[]): T {
 }
 
 export const CLIENT_KEYS: (keyof OutreachClient)[] = ['id', 'name', 'slug', 'companyName', 'companyAddress', 'website', 'timezone', 'sendDays', 'sendStart', 'sendEnd', 'spacingMinSec', 'spacingMaxSec', 'maxPerRecipientDomainPerDay', 'bouncePauseRate', 'complaintPauseRate', 'allowRepeatContact', 'trackClicks', 'archived', 'createdAt', 'updatedAt']
-export const DOMAIN_KEYS: (keyof SendingDomain)[] = ['id', 'clientId', 'domain', 'fromName', 'fromEmail', 'replyTo', 'dailyLimit', 'providerStatus', 'active', 'createdAt', 'updatedAt']
+export const DOMAIN_KEYS: (keyof SendingDomain)[] = ['id', 'clientId', 'domain', 'fromName', 'fromEmail', 'replyTo', 'receiveReplies', 'forwardTo', 'dailyLimit', 'providerStatus', 'active', 'createdAt', 'updatedAt']
 export const LEAD_KEYS: (keyof Lead)[] = ['id', 'clientId', 'companyName', 'uid', 'legalForm', 'address', 'canton', 'purpose', 'website', 'email', 'contactName', 'source', 'researchNote', 'tags', 'custom', 'createdAt', 'updatedAt']
 export const PRODUCT_KEYS: (keyof Product)[] = ['id', 'clientId', 'name', 'description', 'features', 'links', 'createdAt', 'updatedAt']
 export const TEMPLATE_KEYS: (keyof Template)[] = ['id', 'clientId', 'name', 'subject', 'body', 'productId', 'archived', 'createdAt', 'updatedAt']
@@ -48,7 +48,10 @@ export function clientFromRow(r: Record<string, unknown>): OutreachClient {
   }
 }
 
-export const domainFromRow = (r: Record<string, unknown>) => fromRow<SendingDomain>(r, DOMAIN_KEYS)
+export const domainFromRow = (r: Record<string, unknown>) => {
+  const d = fromRow<SendingDomain>(r, DOMAIN_KEYS)
+  return { ...d, receiveReplies: d.receiveReplies ?? false, forwardTo: d.forwardTo ?? '' }
+}
 export const leadFromRow = (r: Record<string, unknown>) => {
   const l = fromRow<Lead>(r, LEAD_KEYS)
   return { ...l, tags: l.tags ?? [], custom: l.custom ?? {} }

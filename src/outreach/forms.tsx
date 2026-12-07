@@ -308,6 +308,16 @@ export function DomainForm({ clientId, domain, onClose }: { clientId: string; do
           <Err p={shown} k="dailyLimit" />
         </Field>
         <Check label={t('out.f.domainActive')} checked={d.active} onChange={(v) => set('active', v)} />
+        <Check label={t('out.f.receiveReplies')} checked={Boolean(d.receiveReplies)} onChange={(v) => set('receiveReplies', v)} />
+        {d.receiveReplies && (
+          <>
+            <div className="muted small">{t('out.hint.receiveReplies', { domain: norm || 'mail.example.ch' })}</div>
+            <Field label={t('out.f.forwardTo')}>
+              <input className="input" type="email" value={d.forwardTo ?? ''} placeholder={d.replyTo || 'info@example.ch'} onChange={(e) => set('forwardTo', e.target.value)} spellCheck={false} autoCapitalize="off" />
+              <Err p={shown} k="forwardTo" />
+            </Field>
+          </>
+        )}
       </form>
     </Sheet>
   )

@@ -306,6 +306,8 @@ export function blankDomain(clientId: OID): SendingDomain {
     fromName: '',
     fromEmail: '',
     replyTo: '',
+    receiveReplies: false,
+    forwardTo: '',
     dailyLimit: 30,
     providerStatus: 'pending',
     active: true,
@@ -321,6 +323,8 @@ export function saveDomain(d: SendingDomain): SendingDomain {
     domain: normalizeDomain(d.domain),
     fromEmail: d.fromEmail.trim().toLowerCase(),
     replyTo: d.replyTo.trim().toLowerCase(),
+    receiveReplies: Boolean(d.receiveReplies),
+    forwardTo: (d.forwardTo ?? '').trim().toLowerCase(),
     fromName: d.fromName.trim(),
     updatedAt: now(),
   }

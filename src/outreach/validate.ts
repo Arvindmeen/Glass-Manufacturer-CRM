@@ -1,7 +1,7 @@
 import type { OutreachClient, SendingDomain } from './types'
 
 /** Field-level problems; keys are field names, values are i18n keys. */
-export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days'>>
+export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i
 export const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
@@ -60,6 +60,11 @@ export function validateDomain(d: SendingDomain, others: SendingDomain[]): Probl
   else if (!EMAIL_RE.test(from)) p.fromEmail = 'out.err.email'
   else if (!p.domain && from.split('@')[1] !== domain) p.fromEmail = 'out.err.fromDomain'
   if (d.replyTo.trim() && !EMAIL_RE.test(d.replyTo.trim())) p.replyTo = 'out.err.email'
+  const fwd = (d.forwardTo ?? '').trim()
+  if (fwd && !EMAIL_RE.test(fwd)) p.forwardTo = 'out.err.email'
+  else if (fwd && !p.domain && fwd.split('@')[1]?.toLowerCase() === domain) p.forwardTo = 'out.err.forwardLoop'
+  else if (d.receiveReplies && !fwd && !d.replyTo.trim()) p.forwardTo = 'out.err.forwardNeeded'
+  else if (d.receiveReplies && !fwd && !p.domain && d.replyTo.trim().split('@')[1]?.toLowerCase() === domain) p.forwardTo = 'out.err.forwardLoop'
   if (!Number.isInteger(d.dailyLimit) || d.dailyLimit < 1 || d.dailyLimit > 10000) p.dailyLimit = 'out.err.limit'
   return p
 }

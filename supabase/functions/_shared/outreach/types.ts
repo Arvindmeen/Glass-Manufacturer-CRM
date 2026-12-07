@@ -44,6 +44,10 @@ export interface SendingDomain {
   fromName: string
   fromEmail: string
   replyTo: string
+  /** Replies come in through Resend (MX record on this subdomain); emails get a unique Reply-To here. */
+  receiveReplies: boolean
+  /** Where replies are forwarded; '' = the Reply-To address. */
+  forwardTo: string
   dailyLimit: number
   providerStatus: DomainStatus
   active: boolean

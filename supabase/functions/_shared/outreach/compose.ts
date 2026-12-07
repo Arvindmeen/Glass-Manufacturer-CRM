@@ -41,6 +41,8 @@ export interface ComposeInput {
   /** Tracking URL per link index (same order as rendered.links); omit for no tracking. */
   clickUrls?: string[]
   subjectPrefix?: string
+  /** Unique reply address (reply tracking); default: the domain's Reply-To. */
+  replyTo?: string
 }
 
 export function composeEmail(i: ComposeInput): OutgoingEmail {
@@ -68,7 +70,7 @@ ${body}
   return {
     from: { name: domain.fromName, email: domain.fromEmail },
     to: i.to,
-    replyTo: domain.replyTo.trim() || undefined,
+    replyTo: i.replyTo || domain.replyTo.trim() || undefined,
     subject: `${i.subjectPrefix ?? ''}${rendered.subject}`,
     html,
     text,
