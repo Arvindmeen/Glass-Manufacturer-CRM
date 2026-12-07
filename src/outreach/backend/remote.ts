@@ -98,6 +98,17 @@ async function selectAll(table: string, order: [string, string] = ['created_at',
   }
 }
 
+/** Tables from a later migration that may not be applied yet: load as empty instead of failing. */
+async function optional(p: Promise<Record<string, unknown>[]>) {
+  try {
+    return await p
+  } catch (e) {
+    const code = (e as { code?: string }).code
+    if (code === 'PGRST205' || code === '42P01') return []
+    throw e
+  }
+}
+
 export async function loadRemote(): Promise<OutreachDB> {
   const [clients, domains, leads, products, templates, campaigns, recipients, suppressions] = await Promise.all([
     selectAll(TABLE.clients),
@@ -105,9 +116,9 @@ export async function loadRemote(): Promise<OutreachDB> {
     selectAll(TABLE.leads),
     selectAll(TABLE.products),
     selectAll(TABLE.templates),
-    selectAll(TABLE.campaigns),
-    selectAll(TABLE.recipients, ['campaign_id', 'position']),
-    selectAll('suppressions', ['created_at', 'email']),
+    optional(selectAll(TABLE.campaigns)),
+    optional(selectAll(TABLE.recipients, ['campaign_id', 'position'])),
+    optional(selectAll('suppressions', ['created_at', 'email'])),
   ])
   const sb = await getSupabase()
   const secrets: SecretStatus[] = []
