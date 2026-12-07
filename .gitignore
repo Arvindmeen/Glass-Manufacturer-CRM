@@ -33,3 +33,6 @@ dist-ssr
 tests/e2e/results-*.json
 
 !.env.example
+
+# Supabase CLI local state
+supabase/.temp/
