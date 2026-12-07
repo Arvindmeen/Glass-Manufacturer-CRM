@@ -179,6 +179,7 @@ export async function uploadLocalToRemote() {
     { kind: 'upsert', entity: 'leads', rows: local.leads },
   ]
   for (const s of local.secrets) {
+    if (s.provider !== 'resend') continue
     const key = await readSecret(s.clientId, 'resend').catch(() => null)
     if (key) ops.push({ kind: 'secret', clientId: s.clientId, key })
   }
@@ -344,14 +345,45 @@ export async function setResendKey(clientId: OID, key: string) {
   else await storeSecret(clientId, 'resend', key)
   const db = snap.db
   const s: SecretStatus = { clientId, provider: 'resend', keyHint: key.slice(-4), updatedAt: now() }
-  commit({ ...db, secrets: [...db.secrets.filter((x) => x.clientId !== clientId), s] })
+  commit({ ...db, secrets: [...db.secrets.filter((x) => !(x.clientId === clientId && x.provider === 'resend')), s] })
 }
 
 export async function removeResendKey(clientId: OID) {
   if (isRemote()) await applyOps([{ kind: 'secret', clientId, key: null }])
   else await deleteSecret(clientId, 'resend')
   const db = snap.db
-  commit({ ...db, secrets: db.secrets.filter((x) => x.clientId !== clientId) })
+  commit({ ...db, secrets: db.secrets.filter((x) => !(x.clientId === clientId && x.provider === 'resend')) })
+}
+
+/** Resend webhook signing secret (whsec_…): Supabase only, never readable again from the browser. */
+export async function setWebhookSecret(clientId: OID, secret: string | null) {
+  if (!isRemote()) throw new Error('needs Supabase')
+  await applyOps([{ kind: 'secret', clientId, key: secret, provider: 'resend_webhook' }])
+  const db = snap.db
+  const rest = db.secrets.filter((x) => !(x.clientId === clientId && x.provider === 'resend_webhook'))
+  commit({ ...db, secrets: secret ? [...rest, { clientId, provider: 'resend_webhook', keyHint: secret.slice(-4), updatedAt: now() }] : rest })
+}
+
+/* ---------- suppression list ---------- */
+
+/** Adds addresses by hand (reason "manual"); existing entries keep their reason. Returns how many were new. */
+export function addSuppressions(clientId: OID, emails: string[]) {
+  const db = snap.db
+  const have = new Set(db.suppressions.filter((s) => s.clientId === clientId).map((s) => s.email))
+  const t = now()
+  const fresh: Suppression[] = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))]
+    .filter((e) => !have.has(e))
+    .map((email) => ({ clientId, email, reason: 'manual', createdAt: t }))
+  if (fresh.length) commit({ ...db, suppressions: [...db.suppressions, ...fresh] }, [{ kind: 'upsert', entity: 'suppressions', rows: fresh }])
+  return fresh.length
+}
+
+export function removeSuppression(clientId: OID, email: string) {
+  const db = snap.db
+  commit(
+    { ...db, suppressions: db.suppressions.filter((s) => !(s.clientId === clientId && s.email === email)) },
+    [{ kind: 'deleteMatch', entity: 'suppressions', match: { client_id: clientId, email } }],
+  )
 }
 
 /* ---------- leads ---------- */

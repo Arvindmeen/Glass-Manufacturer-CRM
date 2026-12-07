@@ -35,6 +35,7 @@ Deno.serve(async (req): Promise<Response> => {
         { onConflict: 'client_id,email', ignoreDuplicates: true },
       )
     if (error) throw error
+    await admin.from('message_events').insert({ message_id: msg.id, client_id: msg.client_id, type: 'unsubscribed', data: { via: t === url.searchParams.get('t') ? 'one_click' : 'page' } })
     return json({ ok: true, company })
   } catch (e) {
     console.error(e)

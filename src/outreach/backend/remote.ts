@@ -6,7 +6,7 @@ import type { OutreachDB, SecretStatus } from '../types'
 import { campaignFromRow, clientFromRow, domainFromRow, leadFromRow, productFromRow, recipientFromRow, suppressionFromRow, templateFromRow, toRow } from '../../../supabase/functions/_shared/outreach/rows.ts'
 import { getSupabase } from './supabase'
 
-export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates' | 'campaigns' | 'recipients'
+export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates' | 'campaigns' | 'recipients' | 'suppressions'
 
 export const TABLE: Record<Entity, string> = {
   clients: 'clients',
@@ -16,6 +16,7 @@ export const TABLE: Record<Entity, string> = {
   templates: 'templates',
   campaigns: 'campaigns',
   recipients: 'campaign_recipients',
+  suppressions: 'suppressions',
 }
 
 /** A write produced by a store mutation. Applied in order. */
@@ -23,7 +24,9 @@ export type Op =
   | { kind: 'insert'; entity: Entity; rows: object[] }
   | { kind: 'upsert'; entity: Entity; rows: object[] }
   | { kind: 'delete'; entity: Entity; ids: string[] }
-  | { kind: 'secret'; clientId: string; key: string | null }
+  | { kind: 'secret'; clientId: string; key: string | null; provider?: 'resend' | 'resend_webhook' }
+  /** Delete rows matching every column (tables without an id, e.g. suppressions). */
+  | { kind: 'deleteMatch'; entity: Entity; match: Record<string, string> }
   /** Delete all rows where column = value (e.g. recipients of a draft campaign). */
   | { kind: 'deleteBy'; entity: Entity; column: string; value: string }
   | { kind: 'rpc'; fn: string; args: Record<string, unknown> }
@@ -40,10 +43,10 @@ async function applyOne(op: Op) {
   const sb = await getSupabase()
   if (op.kind === 'secret') {
     if (op.key === null) {
-      const { error } = await sb.rpc('delete_client_secret', { cid: op.clientId, prov: 'resend' })
+      const { error } = await sb.rpc('delete_client_secret', { cid: op.clientId, prov: op.provider ?? 'resend' })
       if (error) throw error
     } else {
-      const { error } = await sb.rpc('set_client_secret', { cid: op.clientId, prov: 'resend', key: op.key })
+      const { error } = await sb.rpc('set_client_secret', { cid: op.clientId, prov: op.provider ?? 'resend', key: op.key })
       if (error) throw error
     }
     return
@@ -54,6 +57,11 @@ async function applyOne(op: Op) {
     return
   }
   const table = TABLE[op.entity]
+  if (op.kind === 'deleteMatch') {
+    const { error } = await sb.from(table).delete().match(op.match)
+    if (error) throw error
+    return
+  }
   if (op.kind === 'deleteBy') {
     const { error } = await sb.from(table).delete().eq(op.column, op.value)
     if (error) throw error
@@ -126,7 +134,7 @@ export async function loadRemote(): Promise<OutreachDB> {
     clients.map(async (c) => {
       const { data } = await sb.rpc('client_secret_status', { cid: c.id })
       for (const s of (data ?? []) as { provider: string; key_hint: string; updated_at: string }[]) {
-        if (s.key_hint) secrets.push({ clientId: String(c.id), provider: 'resend', keyHint: s.key_hint, updatedAt: s.updated_at })
+        if (s.key_hint && (s.provider === 'resend' || s.provider === 'resend_webhook')) secrets.push({ clientId: String(c.id), provider: s.provider, keyHint: s.key_hint, updatedAt: s.updated_at })
       }
     }),
   )

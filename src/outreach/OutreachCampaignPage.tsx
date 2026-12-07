@@ -11,6 +11,8 @@ import { buildContext, renderTemplate } from './template'
 import { estimateFinish, planRecipients, selectLeads, skipCode, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { footerProblems } from '../../supabase/functions/_shared/outreach/compose.ts'
 import { campaignCounts, fmtDateTime, pauseText, skipText, statusTone } from './campaignUtil'
+import { loadCampaignMessages, type MessageRow } from './backend/logs'
+import { MessageLog } from './MessageLog'
 
 const VARIANT = (i: number) => String.fromCharCode(65 + i) // A, B, C …
 const SHOW = 300
@@ -98,7 +100,7 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
   const chosenDomains = domains.filter((x) => d.domainIds.includes(x.id))
   const est = estimateFinish(queued.length, client, chosenDomains, now)
   const footer = footerProblems(client)
-  const hasKey = db.secrets.some((s) => s.clientId === client.id)
+  const hasKey = db.secrets.some((s) => s.clientId === client.id && s.provider === 'resend')
 
   const opts = (values: string[]) => [...new Set(values.filter(Boolean))].sort().map((v) => ({ value: v, label: v }))
   const cantonOpts = opts(allLeads.map((l) => l.canton))
@@ -350,12 +352,34 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
   const pct = n.total ? Math.round((n.done / n.total) * 100) : 0
   const shown = rs.filter((r) => filter === 'all' || r.status === filter || (filter === 'queued' && r.status === 'sending'))
 
-  // Live view: reload every minute while the queue works on it.
+  const remote = useStoreStatus().mode === 'remote'
+  const [messages, setMessages] = useState<Map<string, MessageRow>>(new Map())
+  const [logFor, setLogFor] = useState<Recipient | null>(null)
+
+  // Live view: reload every minute while the queue works on it (delivery states every minute too).
   useEffect(() => {
-    if (c.status !== 'running') return
-    const iv = setInterval(() => void reloadRemote(), 60_000)
+    if (!remote) return
+    const loadMsgs = () => void loadCampaignMessages(c.id).then(setMessages).catch(() => undefined)
+    loadMsgs()
+    const iv = setInterval(() => {
+      if (c.status === 'running') void reloadRemote()
+      loadMsgs()
+    }, 60_000)
     return () => clearInterval(iv)
-  }, [c.status])
+  }, [c.status, c.id, remote])
+
+  const delivery = [...messages.values()].reduce(
+    (a, m) => {
+      if (m.status === 'delivered' || m.deliveredAt) a.delivered++
+      if (m.status === 'bounced') a.bounced++
+      if (m.status === 'complained') a.complained++
+      if (m.openedAt) a.opened++
+      return a
+    },
+    { delivered: 0, bounced: 0, complained: 0, opened: 0 },
+  )
+  const handed = [...messages.values()].filter((m) => ['sent', 'delivered', 'bounced', 'complained'].includes(m.status)).length
+  const rate = (x: number) => (handed ? `${((x / handed) * 100).toFixed(1)}%` : '—')
 
   const change = async (status: 'running' | 'paused' | 'cancelled') => {
     if (status === 'cancelled' && !confirm(t('out.camp.confirmCancel', { n: n.open }))) return
@@ -447,6 +471,14 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
               ))}
             </div>
           )}
+          {handed > 0 && (
+            <div className="camp-stats">
+              <Stat label={t('out.ev.delivered')} value={`${delivery.delivered}`} tone="ok" />
+              <Stat label={`${t('out.ev.bounced')} · ${rate(delivery.bounced)}`} value={delivery.bounced} tone={delivery.bounced ? 'danger' : ''} />
+              <Stat label={`${t('out.ev.complained')} · ${rate(delivery.complained)}`} value={delivery.complained} tone={delivery.complained ? 'danger' : ''} />
+              <Stat label={t('out.log.opensIndicator')} value={delivery.opened} />
+            </div>
+          )}
           <div className="muted small">
             {[c.startedAt && t('out.camp.startedAt', { date: fmtDateTime(c.startedAt, locale) }), c.completedAt && t('out.camp.endedAt', { date: fmtDateTime(c.completedAt, locale) })].filter(Boolean).join(' · ')}
           </div>
@@ -471,11 +503,23 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
             const lead = r.leadId ? leads.get(r.leadId) : undefined
             const detail = r.status === 'skipped' ? skipText(t, r.skipReason) : r.lastError || (r.sentAt ? fmtDateTime(r.sentAt, locale, true) : '')
             return (
-              <div key={r.id} className="list-item">
+              <div
+                key={r.id}
+                className="list-item"
+                role={r.messageId && remote ? 'button' : undefined}
+                tabIndex={r.messageId && remote ? 0 : undefined}
+                onClick={() => r.messageId && remote && setLogFor(r)}
+                onKeyDown={(e) => e.key === 'Enter' && r.messageId && remote && setLogFor(r)}
+              >
                 <div className="grow">
                   <div className="title">{lead?.companyName ?? r.email}</div>
                   <div className="sub">{[r.email, variantLabel(r.templateId), detail].filter(Boolean).join(' · ')}</div>
                 </div>
+                {(() => {
+                  const m = messages.get(r.id)
+                  if (!m || !['delivered', 'bounced', 'complained'].includes(m.status)) return null
+                  return <span className={`chip ${m.status === 'delivered' ? 'ok' : 'danger'}`}>{t(`out.ev.${m.status as 'delivered' | 'bounced' | 'complained'}`)}</span>
+                })()}
                 <span className={`chip ${r.status === 'sent' || r.status === 'simulated' ? 'ok' : r.status === 'failed' ? 'danger' : r.status === 'skipped' ? 'warn' : ''}`}>{t(`out.rstatus.${r.status}`)}</span>
               </div>
             )
@@ -483,6 +527,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
           {shown.length > SHOW && <div className="empty small">{t('out.camp.moreLeads', { n: shown.length - SHOW })}</div>}
         </div>
       </Section>
+      {logFor?.messageId && <MessageLog messageId={logFor.messageId} title={logFor.email} onClose={() => setLogFor(null)} />}
     </>
   )
 }

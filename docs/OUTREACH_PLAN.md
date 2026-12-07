@@ -19,7 +19,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ✅ done (project connected, migrations 1–5 applied 2026-12-07) |
 | 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ✅ done (deploy functions: SUPABASE_SETUP.md §5) |
 | 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ✅ done (setup: SUPABASE_SETUP.md §6) |
-| 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ⏳ |
+| 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ✅ done (setup: SUPABASE_SETUP.md §7) |
 | 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ⏳ |
 | 9 | Reply tracking | Written evaluation first (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ⏳ |
 | 10 | Lead research workflow + acceptance | Claude Code command in the repo (`/lead-research`): Zefix/Handelsregister search by purpose, web search per company, output CSV/JSON in the import schema with `source` + `research_note`, no paid LLM API; end-to-end acceptance tests (200 leads / 30 per day, suppression never sent, dashboard refresh) | ⏳ |
@@ -109,3 +109,16 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   sendable/skipped by reason, split per variant, per-day capacity and expected finish date) and, once started,
   progress (sent/queued/skipped/failed, per variant), pause/resume/cancel, recipient list with filters; refreshes
   every minute while running.
+
+## Phase 7 details
+
+- Migration `20261207000009_outreach_events.sql`: `message_events` (one row per provider event, deduplicated by
+  svix-id), `messages.delivered_at / opened_at / bounced_at / complained_at / bounce_type`.
+- `supabase/functions/_shared/outreach/webhook.ts`: Svix signature check (HMAC-SHA256, 5-minute window), Resend event
+  mapping (hard vs. soft bounce), forward-only message status, auto-pause decision (min. 20 emails).
+- Edge function `resend-webhook?client=<id>` with the per-client signing secret (stored like the API key, provider
+  `resend_webhook`, never readable from the browser); unsubscribes are logged as events.
+- Screens: client page → webhook setup (URL to copy, events, signing secret); `/outreach/clients/:id/suppressions`
+  (search, add many by hand, remove, CSV export; reasons unsubscribe / hard bounce / complaint / manual); campaign
+  detail → delivered / bounced / complained with rates, opens as indicator, delivery chip per recipient, and a
+  per-email timeline (prepared, handed to Resend, delivered, bounced, opened, link clicks, unsubscribed).

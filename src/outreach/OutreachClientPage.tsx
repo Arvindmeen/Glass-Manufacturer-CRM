@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ChevronRight, FileText, Megaphone, Package, Pencil, Plus, RefreshCw, Users } from 'lucide-react'
+import { AlertTriangle, ChevronRight, FileText, Megaphone, Package, Pencil, Plus, RefreshCw, ShieldOff, Users } from 'lucide-react'
+import { WebhookPanel } from './WebhookPanel'
 import { useLocale, useT } from '../i18n'
 import { PageHead, Section, toast } from '../components/ui'
 import { ClientForm, DomainForm } from './forms'
@@ -16,7 +17,7 @@ export function OutreachClientPage() {
   const { id } = useParams()
   const t = useT()
   const locale = useLocale()
-  const { clients, domains, secrets, leads, products, templates, campaigns } = useOutreach()
+  const { clients, domains, secrets, leads, products, templates, campaigns, suppressions } = useOutreach()
   const activeId = useActiveClientId()
   const [editing, setEditing] = useState(false)
   const [domainForm, setDomainForm] = useState<SendingDomain | 'new' | null>(null)
@@ -28,7 +29,8 @@ export function OutreachClientPage() {
 
   const own = domains.filter((d) => d.clientId === client.id).sort((a, b) => a.domain.localeCompare(b.domain))
   const capacity = own.filter((d) => d.active).reduce((n, d) => n + d.dailyLimit, 0)
-  const secret = secrets.find((s) => s.clientId === client.id)
+  const secret = secrets.find((s) => s.clientId === client.id && s.provider === 'resend')
+  const webhookSecret = secrets.find((s) => s.clientId === client.id && s.provider === 'resend_webhook')
   const leadCount = leads.filter((l) => l.clientId === client.id).length
   const days = weekdayLabels(locale)
     .filter((d) => client.sendDays.includes(Number(d.value)))
@@ -79,6 +81,7 @@ export function OutreachClientPage() {
             { to: 'products', icon: <Package size={20} />, title: t('out.products'), sub: t('out.productCount', { n: products.filter((p) => p.clientId === client.id).length }) },
             { to: 'templates', icon: <FileText size={20} />, title: t('out.templates'), sub: t('out.templateCount', { n: templates.filter((x) => x.clientId === client.id).length }) },
             { to: 'campaigns', icon: <Megaphone size={20} />, title: t('out.campaigns'), sub: t('out.campaignCount', { n: campaigns.filter((x) => x.clientId === client.id).length }) },
+            { to: 'suppressions', icon: <ShieldOff size={20} />, title: t('out.sup.title'), sub: t('out.sup.count', { n: suppressions.filter((x) => x.clientId === client.id).length }) },
           ].map((row) => (
             <Link key={row.to} className="list-item" to={`/outreach/clients/${client.id}/${row.to}`}>
               {row.icon}
@@ -157,6 +160,12 @@ export function OutreachClientPage() {
       <Section title={t('out.section.key')}>
         <KeyPanel clientId={client.id} hint={secret?.keyHint} />
       </Section>
+
+      {remote && (
+        <Section title={t('out.wh.title')}>
+          <WebhookPanel clientId={client.id} hint={webhookSecret?.keyHint} />
+        </Section>
+      )}
 
       {editing && <ClientForm client={client} onClose={() => setEditing(false)} />}
       {domainForm && <DomainForm clientId={client.id} domain={domainForm === 'new' ? undefined : domainForm} onClose={() => setDomainForm(null)} />}

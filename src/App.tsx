@@ -20,6 +20,7 @@ import { OutreachShell } from './outreach/OutreachShell'
 import { UnsubscribePage } from './outreach/UnsubscribePage'
 import { OutreachCampaignsPage } from './outreach/OutreachCampaignsPage'
 import { OutreachCampaignPage } from './outreach/OutreachCampaignPage'
+import { OutreachSuppressionsPage } from './outreach/OutreachSuppressionsPage'
 
 export default function App() {
   return (
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="clients/:id/templates/:tid" element={<OutreachTemplateEditor />} />
           <Route path="clients/:id/campaigns" element={<OutreachCampaignsPage />} />
           <Route path="clients/:id/campaigns/:cid" element={<OutreachCampaignPage />} />
+          <Route path="clients/:id/suppressions" element={<OutreachSuppressionsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/companies" replace />} />
       </Route>

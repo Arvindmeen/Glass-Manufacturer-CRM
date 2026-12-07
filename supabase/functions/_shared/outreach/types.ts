@@ -52,9 +52,12 @@ export interface SendingDomain {
 }
 
 /** What the UI may know about a provider key: never the key itself. */
+export type SecretProvider = 'resend' | 'resend_webhook'
+
 export interface SecretStatus {
   clientId: OID
-  provider: 'resend'
+  /** resend = API key, resend_webhook = webhook signing secret (whsec_…). */
+  provider: SecretProvider
   keyHint: string
   updatedAt: string
 }

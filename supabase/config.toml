@@ -19,3 +19,7 @@ verify_jwt = false
 # Called every minute by pg_cron with the Vault secret (migration 8).
 [functions.send-queue]
 verify_jwt = false
+
+# Resend events (bounces, complaints, deliveries): public, checked by the Svix signature.
+[functions.resend-webhook]
+verify_jwt = false

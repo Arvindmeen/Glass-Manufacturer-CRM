@@ -43,7 +43,7 @@ export function OutreachPage() {
         {list.map((c) => {
           const own = domains.filter((d) => d.clientId === c.id)
           const capacity = own.filter((d) => d.active).reduce((n, d) => n + d.dailyLimit, 0)
-          const hasKey = secrets.some((s) => s.clientId === c.id)
+          const hasKey = secrets.some((s) => s.clientId === c.id && s.provider === 'resend')
           const open = () => navigate(`/outreach/clients/${c.id}`)
           return (
             <div key={c.id} className="list-item" role="link" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>

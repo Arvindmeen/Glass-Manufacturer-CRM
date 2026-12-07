@@ -101,6 +101,25 @@ Good for checking the schedule, e.g. 200 leads at 30/day finish after 7 weekdays
 
 To stop all sending at once: `select cron.unschedule('outreach-send-queue');` (re-run migration 8 to start again).
 
+## 7. Delivery events: Resend webhook (phase 7)
+
+1. Run migration `20261207000009_outreach_events.sql`.
+2. Deploy the functions (adds `resend-webhook`): `npx supabase functions deploy --project-ref drrugmsxjigcpsmilzso`
+3. Per client (each client has its own Resend account), on the client page → **Delivery events (Resend webhook)**:
+   copy the URL `…/functions/v1/resend-webhook?client=<client id>`, add it in Resend → **Webhooks → Add endpoint**
+   with the events `email.delivered`, `email.bounced`, `email.complained`, `email.delivery_delayed`, `email.opened`,
+   `email.clicked`, then copy the webhook's **signing secret** (`whsec_…`) back into the app.
+
+What happens with each event:
+
+- the Svix signature is checked (wrong or older than 5 minutes → refused); the same delivery twice is stored once;
+- the event is logged per email (`message_events`) and the message status moves forward (delivered → bounced → complained);
+- hard bounces and complaints put the address on the client's suppression list (soft bounces are only logged);
+- after a bounce or complaint, the campaign's rates are computed over the emails handed to Resend (from 20 emails on);
+  above the client's limits (default 5 % bounces, 0.3 % complaints) the campaign pauses with the reason shown in the app.
+
+Opens are stored only as an indicator (first open per email). Unsubscribes are logged as events too.
+
 ## Security notes
 
 - The anon key is public; row level security (`is_client_member`) protects every outreach table.

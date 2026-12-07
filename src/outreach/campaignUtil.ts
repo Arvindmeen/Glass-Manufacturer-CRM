@@ -20,7 +20,7 @@ export function skipText(t: (k: TKey, v?: Record<string, string | number>) => st
   return reason
 }
 
-const PAUSES = ['footer_incomplete', 'no_provider_key', 'no_active_domain', 'client_missing', 'provider_auth'] as const
+const PAUSES = ['footer_incomplete', 'no_provider_key', 'no_active_domain', 'client_missing', 'provider_auth', 'bounce_rate', 'complaint_rate'] as const
 
 export function pauseText(t: (k: TKey, v?: Record<string, string | number>) => string, reason: string) {
   if (!reason) return t('out.pause.manual')
