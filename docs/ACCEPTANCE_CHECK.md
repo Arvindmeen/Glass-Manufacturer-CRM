@@ -1,6 +1,6 @@
 # Outreach tool – check against the client's brief
 
-Checked 2026-12-07 (after phase 9). ✅ = built and tested, 🟡 = built with a note, ❌ = not built yet.
+Checked 2026-12-07 (after phase 9; section 7 completed with phase 10). ✅ = built and tested, 🟡 = built with a note, ❌ = not built yet.
 
 ## 1. Multi-client setup
 
@@ -71,14 +71,18 @@ Checked 2026-12-07 (after phase 9). ✅ = built and tested, 🟡 = built with a 
 
 | Requirement | Status |
 |---|---|
-| Slash command / skill in the repo, Zefix check, web research, output in the import schema, no paid API | ❌ Phase 10 (next) |
+| Slash command in the repo (`/lead-research`) | ✅ `.claude/commands/lead-research.md` |
+| Handelsregister search by purpose (Zefix REST checked: needs credentials, name search only → LINDAS copy of Zefix with purpose, live status from Zefix) | ✅ `scripts/lead-research.mjs search` |
+| Web search per company: website, generic email/contact, facts (simap award) | ✅ done by Claude Code in the command; tried on real companies |
+| Output CSV/JSON exactly in the import schema incl. `source` and `research_note` | ✅ `check` uses the app's own parser; test `leadResearch.test.ts` |
+| No paid LLM API calls | ✅ only free public data + the Claude Code session |
 
 ## Acceptance criteria
 
 | Criterion | Result | Evidence |
 |---|---|---|
 | New client, domain, product and two templates in the UI in under 10 minutes | ✅ | Done in the browser in about 2 minutes (client with footer data, domain `mail.…`, product with 2 features and a link, templates A and B from the example) |
-| Importing a Claude Code research file works without manual edits | ✅ for the schema / ❌ command | A JSON file in the import schema (incl. `custom.tender_title`, `research_note`, `source`, uppercase email, website without https) imported cleanly; optional batch tag applied. The `/lead-research` command that writes such files is phase 10 |
+| Importing a Claude Code research file works without manual edits | ✅ | A JSON file in the import schema (incl. `custom.tender_title`, `research_note`, `source`, uppercase email, website without https) imported cleanly; optional batch tag applied. The `/lead-research` command that writes such files is phase 10 |
 | 200 leads, 30/day/domain: exactly up to the limit, continues next day | ✅ | Live dry run on the production backend (temporary client, deleted afterwards): day 1 stopped at exactly 30 (16 variant A, 14 variant B) and stayed there; after moving day 1 to "yesterday" it sent exactly 30 more (60 total), 60 different addresses |
 | Suppressed addresses are never sent to | ✅ | 3 addresses suppressed after the campaign was queued were skipped at send time (`suppressed`); 0 sends to suppressed addresses |
 | Dashboard shows bounce rate and clicks per link for a running campaign, updated every few minutes | ✅ | Dashboard refreshes every 3 minutes; covered by `stats.test.ts` |
@@ -99,6 +103,4 @@ and a lead contacted by an earlier campaign was skipped as `already_contacted`.
 
 ## Still open
 
-- Phase 10: `/lead-research` Claude Code command (Zefix/Handelsregister search, web research, CSV/JSON in the import
-  schema, no paid API).
 - Real sending not yet tried end to end: needs a client with a verified Resend domain, its API key and webhook.

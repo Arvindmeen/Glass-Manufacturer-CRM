@@ -22,7 +22,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ✅ done (setup: SUPABASE_SETUP.md §7) |
 | 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ✅ |
 | 9 | Reply tracking | Written evaluation first (see `docs/REPLY_TRACKING_EVALUATION.md`) (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ✅ (Resend inbound) |
-| 10 | Lead research workflow + acceptance | Claude Code command in the repo (`/lead-research`): Zefix/Handelsregister search by purpose, web search per company, output CSV/JSON in the import schema with `source` + `research_note`, no paid LLM API; end-to-end acceptance tests (200 leads / 30 per day, suppression never sent, dashboard refresh) | ⏳ |
+| 10 | Lead research workflow + acceptance | Claude Code command in the repo (`/lead-research`): Zefix/Handelsregister search by purpose, web search per company, output CSV/JSON in the import schema with `source` + `research_note`, no paid LLM API; end-to-end acceptance tests (200 leads / 30 per day, suppression never sent, dashboard refresh) | ✅ |
 
 ## Acceptance criteria → phase
 
@@ -153,3 +153,21 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   and chip; lead history and per-email log: replies with the text snippet.
 - Setup per client: MX record from Resend (Domains → domain → Receiving) on the sending subdomain, tick
   `email.received` on the existing webhook, switch on "Track replies" on the domain.
+
+## Phase 10 details
+
+- Claude Code command `/lead-research` (`.claude/commands/lead-research.md`), run manually with the Claude
+  subscription. Arguments: `keywords`, `exclude`, `canton`, `legal-form`, `limit`, `signals`, `name`.
+- Register search: the official Zefix REST API needs credentials and only searches by name. The full register incl.
+  the purpose (Zweck) is free on LINDAS (federal linked data, `https://ld.admin.ch/query`), so
+  `scripts/lead-research.mjs search` queries it by purpose/name keywords, canton and legal form (about 2 s), then
+  checks each company's live status on the public Zefix website backend and drops deleted / liquidated ones.
+- Claude then does the relevance pass and the web research per company (website, generic email from the company's
+  own Kontakt/Impressum page, contact person, simap award → `custom.tender_title/tender_date/awarding_authority`,
+  `research_note`, `custom.source_url`), never inventing data.
+- `scripts/lead-research.mjs check <file> --csv` runs the file through the app's own import parser
+  (`src/outreach/leadImport.ts`) and writes the CSV; `invalid` must be empty. Output goes to `research/` (git-ignored).
+- No paid API anywhere. npm shortcuts: `npm run lead:search -- …`, `npm run lead:check -- …`.
+- Tests: `src/outreach/leadResearch.test.ts` (query building, register row → import schema, researched file imports
+  with no rejected rows). End-to-end acceptance (200 leads / 30 per day, suppression, dashboard): see
+  `docs/ACCEPTANCE_CHECK.md`.

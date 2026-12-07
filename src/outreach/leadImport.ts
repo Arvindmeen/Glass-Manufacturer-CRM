@@ -4,7 +4,7 @@
  */
 import type { Lead, LeadCustom } from './types'
 import { customKey } from '../../supabase/functions/_shared/outreach/keys.ts'
-import { EMAIL_RE } from './validate'
+import { EMAIL_RE } from './validate.ts'
 
 /** Lead fields that come from a file (everything but ids and timestamps). */
 export type LeadFields = Omit<Lead, 'id' | 'clientId' | 'createdAt' | 'updatedAt'>

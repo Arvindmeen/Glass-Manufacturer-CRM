@@ -1,7 +1,8 @@
 # Lead import schema (CSV / JSON)
 
 Used by the Outreach → Leads → Import screen and produced by the Claude Code research
-workflow (phase 10). A file in this format imports without manual edits.
+workflow (`/lead-research`, see `.claude/commands/lead-research.md`). A file in this format imports without
+manual edits; `node scripts/lead-research.mjs check <file>` verifies it with the app's own parser.
 
 ## Columns
 

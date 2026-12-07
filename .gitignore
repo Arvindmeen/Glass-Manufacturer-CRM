@@ -36,3 +36,6 @@ tests/e2e/results-*.json
 
 # Supabase CLI local state
 supabase/.temp/
+
+# lead research output (/lead-research)
+research/

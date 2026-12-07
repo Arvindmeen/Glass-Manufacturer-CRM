@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "prepare": "git config core.hooksPath .githooks || true",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/security.cjs && node tests/e2e/features.cjs"
+    "test:e2e": "node tests/e2e/security.cjs && node tests/e2e/features.cjs",
+    "lead:search": "node scripts/lead-research.mjs search",
+    "lead:check": "node scripts/lead-research.mjs check"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
