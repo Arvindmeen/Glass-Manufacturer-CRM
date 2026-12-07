@@ -112,6 +112,67 @@ export interface Template {
   updatedAt: string
 }
 
+export type CampaignStatus = 'draft' | 'running' | 'paused' | 'completed' | 'cancelled'
+
+/** Which leads a campaign takes: filter plus leads unticked by hand. */
+export interface LeadFilter {
+  search: string
+  cantons: string[]
+  tags: string[]
+  sources: string[]
+  excludedLeadIds: OID[]
+}
+
+/** A campaign: leads × template variants × sending domains, sent by the queue (phase 6). */
+export interface Campaign {
+  id: OID
+  clientId: OID
+  name: string
+  status: CampaignStatus
+  /** Variants, rotated over the recipients (A, B, …). */
+  templateIds: OID[]
+  domainIds: OID[]
+  leadFilter: LeadFilter
+  /** Runs the whole queue (window, limits, spacing) without handing emails to the provider. */
+  dryRun: boolean
+  /** Why the queue paused the campaign (empty when paused by a person). */
+  pauseReason: string
+  startedAt: string | null
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type RecipientStatus = 'queued' | 'sending' | 'sent' | 'simulated' | 'skipped' | 'failed' | 'cancelled'
+
+/** One lead in a campaign, with its variant (stored when the campaign starts). */
+export interface Recipient {
+  id: OID
+  campaignId: OID
+  clientId: OID
+  leadId: OID | null
+  email: string
+  templateId: OID | null
+  position: number
+  status: RecipientStatus
+  /** no_email | duplicate | suppressed | already_contacted | missing:<fields> | lead_deleted | … */
+  skipReason: string
+  domainId: OID | null
+  messageId: OID | null
+  attempts: number
+  lastError: string
+  notBefore: string | null
+  sentAt: string | null
+  createdAt: string
+}
+
+export interface Suppression {
+  clientId: OID
+  email: string
+  reason: 'unsubscribe' | 'bounce' | 'complaint' | 'manual'
+  createdAt: string
+}
+
 export interface OutreachDB {
   clients: OutreachClient[]
   domains: SendingDomain[]
@@ -119,4 +180,7 @@ export interface OutreachDB {
   leads: Lead[]
   products: Product[]
   templates: Template[]
+  campaigns: Campaign[]
+  recipients: Recipient[]
+  suppressions: Suppression[]
 }

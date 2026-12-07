@@ -18,7 +18,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ✅ done |
 | 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ✅ done (project connected, migrations 1–5 applied 2026-12-07) |
 | 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ✅ done (deploy functions: SUPABASE_SETUP.md §5) |
-| 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ⏳ |
+| 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ✅ done (setup: SUPABASE_SETUP.md §6) |
 | 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ⏳ |
 | 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ⏳ |
 | 9 | Reply tracking | Written evaluation first (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ⏳ |
@@ -92,3 +92,20 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 - App: **Test send to me** in the template editor (saved version, preview lead, choice of sending domain), click-tracking
   switch per client, footer check (company name + postal address required), **Check in Resend** for domains,
   public page `/u/<token>` (DE/EN, confirm button, never behind the password gate).
+
+## Phase 6 details
+
+- Migration `20261207000007_outreach_campaigns.sql`: `campaigns` (variants, domains, lead filter, dry run, pause reason),
+  `campaign_recipients` (the queue: variant per lead, status, skip reason, attempts), `sending_domains.next_send_at`,
+  `messages.campaign_id / recipient_id / to_domain`; drafts are edited directly, status changes only through
+  `start_campaign` / `set_campaign_status`; sender functions `claim_recipient` (skip locked, recipient-domain cap),
+  `claim_domain_slot` (spacing), `release_stale_recipients` — service role only.
+- Migration `20261207000008_outreach_cron.sql`: pg_cron job every minute → `send-queue`, caller secret in Vault.
+- Shared rules `supabase/functions/_shared/outreach/queue.ts`: sending window and local midnight (Intl, DST-safe),
+  random spacing, capacity per domain, finish estimate, lead filter, recipient plan with variant rotation and skip reasons.
+- Edge function `send-queue` (see SUPABASE_SETUP.md §6).
+- Screens: `/outreach/clients/:id/campaigns` (list with status and progress), `/outreach/clients/:id/campaigns/:cid`
+  — builder for drafts (templates as variants A/B…, domains, lead filter + untick list, dry-run toggle, preview with
+  sendable/skipped by reason, split per variant, per-day capacity and expected finish date) and, once started,
+  progress (sent/queued/skipped/failed, per variant), pause/resume/cancel, recipient list with filters; refreshes
+  every minute while running.

@@ -798,3 +798,14 @@ a.chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 .unsub-icon { color: var(--muted, #888); }
 .unsub-icon.ok { color: var(--ok, #2e7d32); }
 .unsub-error { color: var(--danger, #c62828); font-size: 0.9rem; }
+
+/* Outreach phase 6: campaigns */
+.camp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.camp-stat { padding: 8px; border-radius: 10px; background: var(--surface-2, rgba(127, 127, 127, 0.08)); }
+.camp-stat-value { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.camp-stat.primary .camp-stat-value { color: var(--primary, #0b6e7a); }
+.camp-stat.warn .camp-stat-value { color: var(--warn, #9a6700); }
+.camp-stat.danger .camp-stat-value { color: var(--danger); }
+.camp-bar { height: 8px; border-radius: 4px; background: var(--surface-2, rgba(127, 127, 127, 0.15)); overflow: hidden; }
+.camp-bar > div { height: 100%; background: var(--primary, #0b6e7a); transition: width 0.3s; }
+@media (max-width: 699px) { .camp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

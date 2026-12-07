@@ -71,6 +71,36 @@ Steps (one time, then again after code changes to `supabase/functions/`):
 A Resend key with "sending access" only can send but cannot run the status check; use a full-access key or
 check the domain in the Resend dashboard.
 
+## 6. Send queue (phase 6)
+
+The `send-queue` function sends running campaigns. pg_cron calls it every minute.
+
+1. Run migration `20261207000007_outreach_campaigns.sql` in the SQL editor.
+2. Deploy the functions again (adds `send-queue`):
+   ```
+   npx supabase functions deploy --project-ref drrugmsxjigcpsmilzso
+   ```
+3. Run migration `20261207000008_outreach_cron.sql`. It enables `pg_cron` and `pg_net`, creates a random
+   caller secret in Supabase Vault (nothing to copy) and schedules the job `outreach-send-queue`.
+   Check: **Integrations → Cron → Jobs** shows it; `select * from cron.job_run_details order by start_time desc limit 5;`
+   shows the runs, and `select * from net._http_response order by created desc limit 5;` the function's answers.
+
+What one run does (at most ~45 s and 60 emails):
+
+- only campaigns with status *running*, only inside the client's sending window (days and hours, client timezone,
+  default Europe/Zurich);
+- per sending domain: daily limit (counted from local midnight) and a random gap between `spacing_min_sec` and
+  `spacing_max_sec` (at least 5 s); optional cap per recipient domain per day;
+- right before each email: suppression list, "never twice per address" (unless the client allows repeat contact),
+  required placeholders; failures are recorded per recipient;
+- temporary provider errors are retried up to 5 times (5, 10, 15 … minutes later); a refused key/domain pauses the campaign;
+- a campaign with nothing left in the queue becomes *completed*.
+
+Dry run: the campaign goes through all of this, but no email is handed to Resend (recipients become *simulated*).
+Good for checking the schedule, e.g. 200 leads at 30/day finish after 7 weekdays.
+
+To stop all sending at once: `select cron.unschedule('outreach-send-queue');` (re-run migration 8 to start again).
+
 ## Security notes
 
 - The anon key is public; row level security (`is_client_member`) protects every outreach table.

@@ -15,3 +15,7 @@ verify_jwt = false
 
 [functions.unsubscribe]
 verify_jwt = false
+
+# Called every minute by pg_cron with the Vault secret (migration 8).
+[functions.send-queue]
+verify_jwt = false

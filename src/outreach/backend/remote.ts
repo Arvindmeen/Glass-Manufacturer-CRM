@@ -3,10 +3,10 @@
  * applies write operations and loads everything the signed-in user may see (RLS filters).
  */
 import type { OutreachDB, SecretStatus } from '../types'
-import { clientFromRow, domainFromRow, leadFromRow, productFromRow, templateFromRow, toRow } from '../../../supabase/functions/_shared/outreach/rows.ts'
+import { campaignFromRow, clientFromRow, domainFromRow, leadFromRow, productFromRow, recipientFromRow, suppressionFromRow, templateFromRow, toRow } from '../../../supabase/functions/_shared/outreach/rows.ts'
 import { getSupabase } from './supabase'
 
-export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates'
+export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates' | 'campaigns' | 'recipients'
 
 export const TABLE: Record<Entity, string> = {
   clients: 'clients',
@@ -14,6 +14,8 @@ export const TABLE: Record<Entity, string> = {
   leads: 'leads',
   products: 'products',
   templates: 'templates',
+  campaigns: 'campaigns',
+  recipients: 'campaign_recipients',
 }
 
 /** A write produced by a store mutation. Applied in order. */
@@ -22,6 +24,9 @@ export type Op =
   | { kind: 'upsert'; entity: Entity; rows: object[] }
   | { kind: 'delete'; entity: Entity; ids: string[] }
   | { kind: 'secret'; clientId: string; key: string | null }
+  /** Delete all rows where column = value (e.g. recipients of a draft campaign). */
+  | { kind: 'deleteBy'; entity: Entity; column: string; value: string }
+  | { kind: 'rpc'; fn: string; args: Record<string, unknown> }
 
 /* ---------- mapping (shared with the edge functions) ---------- */
 
@@ -43,7 +48,17 @@ async function applyOne(op: Op) {
     }
     return
   }
+  if (op.kind === 'rpc') {
+    const { error } = await sb.rpc(op.fn, op.args)
+    if (error) throw error
+    return
+  }
   const table = TABLE[op.entity]
+  if (op.kind === 'deleteBy') {
+    const { error } = await sb.from(table).delete().eq(op.column, op.value)
+    if (error) throw error
+    return
+  }
   if (op.kind === 'insert' || op.kind === 'upsert') {
     for (let i = 0; i < op.rows.length; i += CHUNK) {
       const rows = op.rows.slice(i, i + CHUNK).map(toRow)
@@ -71,12 +86,12 @@ export function applyOps(ops: Op[]): Promise<void> {
 
 /* ---------- reads ---------- */
 
-async function selectAll(table: string): Promise<Record<string, unknown>[]> {
+async function selectAll(table: string, order: [string, string] = ['created_at', 'id']): Promise<Record<string, unknown>[]> {
   const sb = await getSupabase()
   const out: Record<string, unknown>[] = []
   const page = 1000
   for (let from = 0; ; from += page) {
-    const { data, error } = await sb.from(table).select('*').order('created_at').order('id').range(from, from + page - 1)
+    const { data, error } = await sb.from(table).select('*').order(order[0]).order(order[1]).range(from, from + page - 1)
     if (error) throw error
     out.push(...(data ?? []))
     if (!data || data.length < page) return out
@@ -84,12 +99,15 @@ async function selectAll(table: string): Promise<Record<string, unknown>[]> {
 }
 
 export async function loadRemote(): Promise<OutreachDB> {
-  const [clients, domains, leads, products, templates] = await Promise.all([
+  const [clients, domains, leads, products, templates, campaigns, recipients, suppressions] = await Promise.all([
     selectAll(TABLE.clients),
     selectAll(TABLE.domains),
     selectAll(TABLE.leads),
     selectAll(TABLE.products),
     selectAll(TABLE.templates),
+    selectAll(TABLE.campaigns),
+    selectAll(TABLE.recipients, ['campaign_id', 'position']),
+    selectAll('suppressions', ['created_at', 'email']),
   ])
   const sb = await getSupabase()
   const secrets: SecretStatus[] = []
@@ -107,6 +125,9 @@ export async function loadRemote(): Promise<OutreachDB> {
     leads: leads.map(leadFromRow),
     products: products.map(productFromRow),
     templates: templates.map(templateFromRow),
+    campaigns: campaigns.map(campaignFromRow),
+    recipients: recipients.map(recipientFromRow),
+    suppressions: suppressions.map(suppressionFromRow),
     secrets,
   }
 }

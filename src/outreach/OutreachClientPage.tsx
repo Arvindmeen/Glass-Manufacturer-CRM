@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ChevronRight, FileText, Package, Pencil, Plus, RefreshCw, Users } from 'lucide-react'
+import { AlertTriangle, ChevronRight, FileText, Megaphone, Package, Pencil, Plus, RefreshCw, Users } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { PageHead, Section, toast } from '../components/ui'
 import { ClientForm, DomainForm } from './forms'
@@ -16,7 +16,7 @@ export function OutreachClientPage() {
   const { id } = useParams()
   const t = useT()
   const locale = useLocale()
-  const { clients, domains, secrets, leads, products, templates } = useOutreach()
+  const { clients, domains, secrets, leads, products, templates, campaigns } = useOutreach()
   const activeId = useActiveClientId()
   const [editing, setEditing] = useState(false)
   const [domainForm, setDomainForm] = useState<SendingDomain | 'new' | null>(null)
@@ -78,6 +78,7 @@ export function OutreachClientPage() {
             { to: 'leads', icon: <Users size={20} />, title: t('out.leads'), sub: t('out.leadCount', { n: leadCount }) },
             { to: 'products', icon: <Package size={20} />, title: t('out.products'), sub: t('out.productCount', { n: products.filter((p) => p.clientId === client.id).length }) },
             { to: 'templates', icon: <FileText size={20} />, title: t('out.templates'), sub: t('out.templateCount', { n: templates.filter((x) => x.clientId === client.id).length }) },
+            { to: 'campaigns', icon: <Megaphone size={20} />, title: t('out.campaigns'), sub: t('out.campaignCount', { n: campaigns.filter((x) => x.clientId === client.id).length }) },
           ].map((row) => (
             <Link key={row.to} className="list-item" to={`/outreach/clients/${client.id}/${row.to}`}>
               {row.icon}

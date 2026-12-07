@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import type { Lead, OID, OutreachClient, OutreachDB, Product, SecretStatus, SendingDomain, Template } from './types'
+import type { Campaign, CampaignStatus, Lead, OID, OutreachClient, OutreachDB, Product, Recipient, SecretStatus, SendingDomain, Suppression, Template } from './types'
+import { emptyFilter, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
 import { deleteSecret, readSecret, storeSecret } from './secretBox'
@@ -32,7 +33,7 @@ function uid() {
   return crypto.randomUUID()
 }
 
-const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [], products: [], templates: [] })
+const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [], products: [], templates: [], campaigns: [], recipients: [], suppressions: [] })
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
@@ -51,6 +52,11 @@ function sanitize(raw: Partial<OutreachDB> | null | undefined): OutreachDB {
     templates: arr<Template>(raw.templates)
       .filter((t) => t && typeof t.id === 'string' && typeof t.clientId === 'string')
       .map((t) => ({ ...t, subject: t.subject ?? '', body: t.body ?? '', productId: t.productId ?? null, archived: !!t.archived })),
+    campaigns: arr<Campaign>(raw.campaigns)
+      .filter((c) => c && typeof c.id === 'string' && typeof c.clientId === 'string')
+      .map((c) => ({ ...c, templateIds: arr<string>(c.templateIds), domainIds: arr<string>(c.domainIds), leadFilter: { ...emptyFilter(), ...(c.leadFilter ?? {}) }, pauseReason: c.pauseReason ?? '' })),
+    recipients: arr<Recipient>(raw.recipients).filter((r) => r && typeof r.id === 'string' && typeof r.campaignId === 'string'),
+    suppressions: arr<Suppression>(raw.suppressions).filter((s) => s && typeof s.email === 'string' && typeof s.clientId === 'string'),
   }
 }
 
@@ -176,7 +182,7 @@ export async function uploadLocalToRemote() {
     const key = await readSecret(s.clientId, 'resend').catch(() => null)
     if (key) ops.push({ kind: 'secret', clientId: s.clientId, key })
   }
-  await applyOps(ops.filter((o) => o.kind === 'secret' || o.kind === 'delete' || o.rows.length > 0))
+  await applyOps(ops.filter((o) => (o.kind !== 'insert' && o.kind !== 'upsert') || o.rows.length > 0))
   await reloadRemote()
 }
 
@@ -247,6 +253,9 @@ export function deleteClient(id: OID) {
       leads: db.leads.filter((l) => l.clientId !== id),
       products: db.products.filter((p) => p.clientId !== id),
       templates: db.templates.filter((t) => t.clientId !== id),
+      campaigns: db.campaigns.filter((c) => c.clientId !== id),
+      recipients: db.recipients.filter((r) => r.clientId !== id),
+      suppressions: db.suppressions.filter((s) => s.clientId !== id),
     },
     [{ kind: 'delete', entity: 'clients', ids: [id] }],
   )
@@ -445,4 +454,88 @@ export function saveTemplate(tpl: Template): Template {
 export function deleteTemplate(id: OID) {
   const db = snap.db
   commit({ ...db, templates: db.templates.filter((t) => t.id !== id) }, [{ kind: 'delete', entity: 'templates', ids: [id] }])
+}
+
+/* ---------- campaigns ---------- */
+
+export const isRemoteMode = () => isRemote()
+
+export function blankCampaign(clientId: OID): Campaign {
+  const t = now()
+  const db = snap.db
+  return {
+    id: uid(),
+    clientId,
+    name: '',
+    status: 'draft',
+    templateIds: db.templates.filter((x) => x.clientId === clientId && !x.archived).slice(0, 2).map((x) => x.id),
+    domainIds: db.domains.filter((d) => d.clientId === clientId && d.active).map((d) => d.id),
+    leadFilter: emptyFilter(),
+    dryRun: false,
+    pauseReason: '',
+    startedAt: null,
+    completedAt: null,
+    createdAt: t,
+    updatedAt: t,
+  }
+}
+
+/** Drafts only: after the start a campaign changes through startCampaign / setCampaignStatus. */
+export function saveCampaign(c: Campaign): Campaign {
+  const db = snap.db
+  const saved: Campaign = { ...c, name: c.name.trim(), updatedAt: now() }
+  const exists = db.campaigns.some((x) => x.id === c.id)
+  commit(
+    { ...db, campaigns: exists ? db.campaigns.map((x) => (x.id === c.id ? saved : x)) : [...db.campaigns, saved] },
+    [{ kind: 'upsert', entity: 'campaigns', rows: [saved] }],
+  )
+  return saved
+}
+
+export function deleteCampaign(id: OID) {
+  const db = snap.db
+  commit(
+    { ...db, campaigns: db.campaigns.filter((c) => c.id !== id), recipients: db.recipients.filter((r) => r.campaignId !== id) },
+    [{ kind: 'delete', entity: 'campaigns', ids: [id] }],
+  )
+}
+
+/** Stores the planned recipients (variant per lead) and starts the queue. Supabase only. */
+export async function startCampaign(c: Campaign, plan: PlannedRecipient[]) {
+  if (!isRemote()) throw new Error('needs Supabase')
+  const t = now()
+  const recipients: Recipient[] = plan.map((p, i) => ({
+    id: uid(),
+    campaignId: c.id,
+    clientId: c.clientId,
+    leadId: p.lead.id,
+    email: p.email,
+    templateId: p.templateId,
+    position: i,
+    status: p.status,
+    skipReason: p.skipReason,
+    domainId: null,
+    messageId: null,
+    attempts: 0,
+    lastError: '',
+    notBefore: null,
+    sentAt: null,
+    createdAt: t,
+  }))
+  const saved: Campaign = { ...c, name: c.name.trim(), updatedAt: t }
+  await applyOps([
+    { kind: 'upsert', entity: 'campaigns', rows: [saved] },
+    { kind: 'deleteBy', entity: 'recipients', column: 'campaign_id', value: c.id },
+    // skipped leads without an email cannot be stored (unique per campaign) and are only shown in the dry-run
+    { kind: 'insert', entity: 'recipients', rows: recipients.filter((r) => r.email) },
+    { kind: 'rpc', fn: 'start_campaign', args: { cid: c.id } },
+  ])
+  await reloadRemote()
+}
+
+/** Pause, resume or cancel (database function checks the allowed transitions). */
+export async function setCampaignStatus(id: OID, status: Extract<CampaignStatus, 'running' | 'paused' | 'cancelled'>) {
+  if (!isRemote()) throw new Error('needs Supabase')
+  await applyOps([{ kind: 'rpc', fn: 'set_campaign_status', args: { cid: id, new_status: status } }])
+  await reloadRemote()
 }
