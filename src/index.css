@@ -822,3 +822,18 @@ a.chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 .timeline li.primary::before { background: var(--primary); }
 .timeline-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .timeline-detail { word-break: break-all; color: var(--muted); }
+
+/* Outreach phase 8: dashboard */
+.dash-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; margin-bottom: 12px; }
+.dash-filters .field { margin: 0; }
+@media (max-width: 699px) { .dash-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dash-updated { margin: 4px 0 8px; }
+.dash-days { display: flex; align-items: flex-end; gap: 2px; height: 60px; margin-top: 12px; }
+.dash-day { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 3px; }
+.dash-day > div { width: 100%; background: var(--primary, #0b6e7a); border-radius: 2px 2px 0 0; opacity: 0.8; }
+.dash-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.dash-table th, .dash-table td { padding: 6px 8px; border-bottom: 1px solid var(--line, #dde3e6); text-align: left; vertical-align: top; }
+.dash-table th { font-weight: 600; font-size: 0.8rem; color: var(--muted, #667); white-space: nowrap; }
+.dash-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dash-url { word-break: break-all; }
+.table-wrap { overflow-x: auto; }

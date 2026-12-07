@@ -6,6 +6,10 @@ import { getSupabase } from './supabase'
 
 export interface MessageRow {
   id: string
+  kind: string
+  campaignId: string | null
+  templateId: string | null
+  leadId: string | null
   recipientId: string | null
   toEmail: string
   fromEmail: string
@@ -30,6 +34,10 @@ export interface LogEntry {
 
 const toMessage = (r: Record<string, unknown>): MessageRow => ({
   id: String(r.id),
+  kind: String(r.kind ?? 'campaign'),
+  campaignId: (r.campaign_id as string | null) ?? null,
+  templateId: (r.template_id as string | null) ?? null,
+  leadId: (r.lead_id as string | null) ?? null,
   recipientId: (r.recipient_id as string | null) ?? null,
   toEmail: String(r.to_email ?? ''),
   fromEmail: String(r.from_email ?? ''),
@@ -83,4 +91,84 @@ export async function loadMessageLog(messageId: string): Promise<{ message: Mess
   for (const c of (cl.data ?? []) as { url: string; clicked_at: string }[]) entries.push({ at: c.clicked_at, type: 'link_click', detail: c.url })
   entries.sort((a, b) => a.at.localeCompare(b.at))
   return { message, entries }
+}
+
+export interface StatsQuery {
+  clientId?: string
+  campaignId?: string
+  /** ISO start (inclusive) and end (exclusive) of the period, on message creation time. */
+  from: string
+  to: string
+}
+
+export interface StatsData {
+  messages: MessageRow[]
+  clicks: { messageId: string; linkIndex: number; url: string; at: string }[]
+  /** Message ids with an unsubscribe event. */
+  unsubscribed: Set<string>
+}
+
+async function pages<T>(fetchPage: (from: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await fetchPage(from)
+    if (error) throw error
+    out.push(...(data ?? []))
+    if (!data || data.length < 1000) return out
+  }
+}
+
+/** Campaign emails of a period with their clicks and unsubscribes (for the dashboard). */
+export async function loadStats(q: StatsQuery): Promise<StatsData> {
+  const sb = await getSupabase()
+  const rows = await pages<Record<string, unknown>>((from) => {
+    let r = sb.from('messages').select('*').eq('kind', 'campaign').gte('created_at', q.from).lt('created_at', q.to)
+    if (q.clientId) r = r.eq('client_id', q.clientId)
+    if (q.campaignId) r = r.eq('campaign_id', q.campaignId)
+    return r.order('created_at').range(from, from + 999)
+  })
+  const messages = rows.map(toMessage)
+  if (!messages.length) return { messages, clicks: [], unsubscribed: new Set() }
+  // clicks and unsubscribes happen after the email was created: same start, no end
+  const [clickRows, unsubRows] = await Promise.all([
+    pages<{ message_id: string; link_index: number; url: string; clicked_at: string }>((from) => {
+      let r = sb.from('link_clicks').select('message_id, link_index, url, clicked_at').gte('clicked_at', q.from)
+      if (q.clientId) r = r.eq('client_id', q.clientId)
+      return r.order('clicked_at').range(from, from + 999)
+    }),
+    pages<{ message_id: string }>((from) => {
+      let r = sb.from('message_events').select('message_id').eq('type', 'unsubscribed').gte('occurred_at', q.from)
+      if (q.clientId) r = r.eq('client_id', q.clientId)
+      return r.order('occurred_at').range(from, from + 999)
+    }),
+  ])
+  const ids = new Set(messages.map((m) => m.id))
+  return {
+    messages,
+    clicks: clickRows.filter((c) => ids.has(c.message_id)).map((c) => ({ messageId: c.message_id, linkIndex: c.link_index, url: c.url, at: c.clicked_at })),
+    unsubscribed: new Set(unsubRows.map((u) => u.message_id).filter((id) => ids.has(id))),
+  }
+}
+
+export interface LeadTimelineEntry extends LogEntry {
+  messageId: string
+  subject: string
+  campaignId: string | null
+}
+
+/** Everything that happened with one lead: every email (test emails too) with its events and clicks. */
+export async function loadLeadTimeline(leadId: string): Promise<{ messages: MessageRow[]; entries: LeadTimelineEntry[] }> {
+  const sb = await getSupabase()
+  const { data, error } = await sb.from('messages').select('*').eq('lead_id', leadId).order('created_at').limit(500)
+  if (error) throw error
+  const messages = (data ?? []).map(toMessage)
+  if (!messages.length) return { messages, entries: [] }
+  const logs = await Promise.all(messages.map((m) => loadMessageLog(m.id)))
+  const entries: LeadTimelineEntry[] = []
+  logs.forEach((l, i) => {
+    const m = messages[i]
+    for (const e of l?.entries ?? []) entries.push({ ...e, messageId: m.id, subject: m.subject, campaignId: m.campaignId })
+  })
+  entries.sort((a, b) => a.at.localeCompare(b.at))
+  return { messages, entries }
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, KeyRound, Plus } from 'lucide-react'
+import { BarChart3, ChevronRight, KeyRound, Plus } from 'lucide-react'
 import { useT } from '../i18n'
 import { matches } from '../lib/format'
 import { Avatar, PageHead, SearchInput, useSearchQuery } from '../components/ui'
@@ -25,9 +25,14 @@ export function OutreachPage() {
       <PageHead
         title={t('nav.outreach')}
         fabs={
-          <button className="btn primary icon fab-main" onClick={() => setCreating(true)} aria-label={t('out.newClient')}>
-            <Plus size={22} />
-          </button>
+          <>
+            <button className="btn" onClick={() => navigate('/outreach/dashboard')}>
+              <BarChart3 size={18} /> {t('out.dash.open')}
+            </button>
+            <button className="btn primary icon fab-main" onClick={() => setCreating(true)} aria-label={t('out.newClient')}>
+              <Plus size={22} />
+            </button>
+          </>
         }
       />
       <SearchInput value={q} onChange={setQ} placeholder={t('common.search')} />

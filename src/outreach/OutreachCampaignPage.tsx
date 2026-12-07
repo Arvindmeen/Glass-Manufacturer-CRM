@@ -13,6 +13,8 @@ import { footerProblems } from '../../supabase/functions/_shared/outreach/compos
 import { campaignCounts, fmtDateTime, pauseText, skipText, statusTone } from './campaignUtil'
 import { loadCampaignMessages, type MessageRow } from './backend/logs'
 import { MessageLog } from './MessageLog'
+import { Stat } from './Stat'
+import { useNow } from './useNow'
 
 const VARIANT = (i: number) => String.fromCharCode(65 + i) // A, B, C …
 const SHOW = 300
@@ -31,15 +33,6 @@ export function OutreachCampaignPage() {
 /* ---------- shared helpers ---------- */
 
 /** Current time, refreshed every minute (keeps render pure). */
-function useNow() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const iv = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(iv)
-  }, [])
-  return now
-}
-
 function Issue({ tone, children }: { tone: 'ok' | 'warn' | 'danger'; children: ReactNode }) {
   const Icon = tone === 'ok' ? CheckCircle2 : AlertTriangle
   return (
@@ -302,15 +295,6 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
         </div>
       </div>
     </>
-  )
-}
-
-function Stat({ label, value, tone = '' }: { label: string; value: number | string; tone?: string }) {
-  return (
-    <div className={`camp-stat ${tone}`}>
-      <div className="camp-stat-value">{value}</div>
-      <div className="muted small">{label}</div>
-    </div>
   )
 }
 

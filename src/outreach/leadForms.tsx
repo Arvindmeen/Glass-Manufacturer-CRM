@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { FileUp, Plus, X } from 'lucide-react'
+import { FileUp, History, Plus, X } from 'lucide-react'
 import { useT, type TKey } from '../i18n'
 import { Field, Sheet, toast, useClosing } from '../components/ui'
 import type { Lead } from './types'
-import { applyImport, blankLead, deleteLeads, findLeadByEmail, getOutreach, saveLead } from './store'
+import { applyImport, blankLead, deleteLeads, findLeadByEmail, getOutreach, isRemoteMode, saveLead } from './store'
+import { LeadTimeline } from './LeadTimeline'
 import { customKey, ImportFormatError, normalizeUid, normalizeWebsite, parseLeadFile, planImport, type DuplicateMode, type ImportPlan, type RawRow } from './leadImport'
 import { EMAIL_RE } from './validate'
 
@@ -17,6 +18,7 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
   const [tags, setTags] = useState(d.tags.join(', '))
   const [custom, setCustom] = useState<[string, string][]>(() => Object.entries(d.custom))
   const [submitted, setSubmitted] = useState(false)
+  const [history, setHistory] = useState(false)
   const set = <K extends keyof Lead>(k: K) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }))
 
   const email = d.email.trim().toLowerCase()
@@ -25,6 +27,7 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
   const ok = !nameErr && !emailErr
 
   return (
+    <>
     <Sheet
       title={isNew ? t('out.lead.new') : d.companyName}
       onClose={close}
@@ -44,6 +47,11 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
               }}
             >
               {t('common.delete')}
+            </button>
+          )}
+          {!isNew && isRemoteMode() && (
+            <button className="btn ghost" type="button" onClick={() => setHistory(true)}>
+              <History size={16} /> {t('out.lead.history')}
             </button>
           )}
           <span className="grow" />
@@ -159,6 +167,8 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
         </Field>
       </form>
     </Sheet>
+    {history && lead && <LeadTimeline leadId={lead.id} title={lead.companyName} onClose={() => setHistory(false)} />}
+    </>
   )
 }
 

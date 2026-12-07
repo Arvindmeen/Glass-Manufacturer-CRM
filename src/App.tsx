@@ -21,6 +21,7 @@ import { UnsubscribePage } from './outreach/UnsubscribePage'
 import { OutreachCampaignsPage } from './outreach/OutreachCampaignsPage'
 import { OutreachCampaignPage } from './outreach/OutreachCampaignPage'
 import { OutreachSuppressionsPage } from './outreach/OutreachSuppressionsPage'
+import { OutreachDashboardPage } from './outreach/OutreachDashboardPage'
 
 export default function App() {
   return (
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="outreach" element={<OutreachShell />}>
           <Route index element={<OutreachPage />} />
+          <Route path="dashboard" element={<OutreachDashboardPage />} />
           <Route path="clients/:id" element={<OutreachClientPage />} />
           <Route path="clients/:id/leads" element={<OutreachLeadsPage />} />
           <Route path="clients/:id/products" element={<OutreachProductsPage />} />

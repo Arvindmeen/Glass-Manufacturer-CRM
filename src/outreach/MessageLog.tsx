@@ -1,14 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useLocale, useT, type TKey } from '../i18n'
+import { useLocale, useT } from '../i18n'
 import { Sheet } from '../components/ui'
 import { loadMessageLog, type LogEntry, type MessageRow } from './backend/logs'
-import { fmtDateTime } from './campaignUtil'
-
-const KNOWN = ['created', 'handed_over', 'simulated', 'failed', 'sent', 'delivered', 'delivery_delayed', 'bounced', 'complained', 'opened', 'clicked', 'link_click', 'unsubscribed'] as const
-const TONE: Record<string, string> = { delivered: 'ok', bounced: 'danger', complained: 'danger', failed: 'danger', unsubscribed: 'warn', link_click: 'primary', clicked: 'primary', delivery_delayed: 'warn' }
-
-const eventLabel = (t: (k: TKey) => string, type: string) =>
-  (KNOWN as readonly string[]).includes(type) ? t(`out.ev.${type as (typeof KNOWN)[number]}`) : type
+import { EVENT_TONE as TONE, eventLabel, fmtDateTime } from './campaignUtil'
 
 /** Timeline of one email: created, handed to Resend, delivered/bounced/complained, opens, clicks, unsubscribe. */
 export function MessageLog({ messageId, title, onClose }: { messageId: string; title: string; onClose: () => void }) {

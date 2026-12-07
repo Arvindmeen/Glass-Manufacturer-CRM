@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight, FlaskConical, RefreshCw } from 'lucide-react'
+import { useLocale, useT } from '../i18n'
+import { formatDate } from '../lib/format'
+import { Field, PageHead, Section } from '../components/ui'
+import { reloadRemote, useOutreach, useStoreStatus } from './store'
+import { estimateFinish } from '../../supabase/functions/_shared/outreach/queue.ts'
+import { campaignCounts, fmtDateTime, statusTone } from './campaignUtil'
+import { loadStats, type StatsData } from './backend/logs'
+import { byVariant, linkStats, pct, perDay, rate, totals, type Totals } from './stats'
+import { Stat } from './Stat'
+import { useNow } from './useNow'
+
+const REFRESH_MS = 3 * 60_000
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const localDay = (iso: string) => ymd(new Date(iso))
+const dayStart = (day: string) => new Date(`${day}T00:00:00`)
+
+/** /outreach/dashboard: progress of all campaigns and the results of a period. */
+export function OutreachDashboardPage() {
+  const t = useT()
+  const locale = useLocale()
+  const navigate = useNavigate()
+  const db = useOutreach()
+  const remote = useStoreStatus().mode === 'remote'
+  const now = useNow()
+
+  const [clientId, setClientId] = useState('')
+  const [campaignId, setCampaignId] = useState('')
+  const [from, setFrom] = useState(() => ymd(new Date(Date.now() - 30 * 86400_000)))
+  const [to, setTo] = useState(() => ymd(new Date()))
+  const [data, setData] = useState<StatsData | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [updated, setUpdated] = useState<string | null>(null)
+
+  const clients = useMemo(() => db.clients.filter((c) => !c.archived || c.id === clientId).sort((a, b) => a.name.localeCompare(b.name)), [db.clients, clientId])
+  const campaignOptions = db.campaigns.filter((c) => (!clientId || c.clientId === clientId) && c.status !== 'draft').sort((a, b) => a.name.localeCompare(b.name))
+
+  const refresh = useCallback(async () => {
+    if (!remote) return
+    setLoading(true)
+    try {
+      const end = dayStart(to)
+      end.setDate(end.getDate() + 1)
+      const [d] = await Promise.all([
+        loadStats({ clientId: clientId || undefined, campaignId: campaignId || undefined, from: dayStart(from).toISOString(), to: end.toISOString() }),
+        reloadRemote(),
+      ])
+      setData(d)
+      setError('')
+      setUpdated(new Date().toISOString())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [remote, clientId, campaignId, from, to])
+
+  useEffect(() => {
+    // first load and every few minutes; reruns when a filter changes
+    const first = setTimeout(() => void refresh(), 0)
+    const iv = setInterval(() => void refresh(), REFRESH_MS)
+    return () => {
+      clearTimeout(first)
+      clearInterval(iv)
+    }
+  }, [refresh])
+
+  const clientName = new Map(db.clients.map((c) => [c.id, c.name]))
+  const templateName = new Map(db.templates.map((x) => [x.id, x.name]))
+  const campaignName = new Map(db.campaigns.map((c) => [c.id, c.name]))
+
+  /* ---------- overview from the store: progress and expected finish ---------- */
+  const overview = db.campaigns
+    .filter((c) => c.status !== 'draft' && c.status !== 'cancelled')
+    .filter((c) => (!clientId || c.clientId === clientId) && (!campaignId || c.id === campaignId))
+    .map((c) => {
+      const client = db.clients.find((x) => x.id === c.clientId)
+      const n = campaignCounts(db.recipients.filter((r) => r.campaignId === c.id))
+      const est = client && n.open > 0 ? estimateFinish(n.open, client, db.domains.filter((d) => c.domainIds.includes(d.id)), now) : null
+      return { c, n, est }
+    })
+    .sort((a, b) => ({ running: 0, paused: 1, completed: 2 })[a.c.status as 'running'] - ({ running: 0, paused: 1, completed: 2 })[b.c.status as 'running'] || b.c.createdAt.localeCompare(a.c.createdAt))
+
+  /* ---------- results of the period ---------- */
+  const msgs = useMemo(() => data?.messages ?? [], [data])
+  const clicks = useMemo(() => data?.clicks ?? [], [data])
+  const unsub = useMemo(() => data?.unsubscribed ?? new Set<string>(), [data])
+  const all = useMemo(() => totals(msgs, clicks, unsub), [msgs, clicks, unsub])
+  const variants = useMemo(() => byVariant(msgs, clicks, unsub), [msgs, clicks, unsub])
+  const links = useMemo(() => linkStats(msgs, clicks), [msgs, clicks])
+  const perCampaign = useMemo(() => {
+    const ids = [...new Set(msgs.map((m) => m.campaignId ?? ''))]
+    return ids.map((id) => ({ id, t: totals(msgs.filter((m) => (m.campaignId ?? '') === id), clicks, unsub) })).sort((a, b) => b.t.sent - a.t.sent)
+  }, [msgs, clicks, unsub])
+  const days = useMemo(() => perDay(msgs.filter((m) => m.status !== 'failed').map((m) => ({ at: m.sentAt ?? m.createdAt })), localDay), [msgs])
+  const maxDay = Math.max(1, ...days.map((d) => d.n))
+
+  const fmtDay = (day: string) => formatDate(day, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
+
+  return (
+    <>
+      <PageHead
+        back
+        title={t('out.dash.title')}
+        fabs={
+          remote && (
+            <button className="btn icon" onClick={() => void refresh()} disabled={loading} aria-label={t('out.dash.refresh')} title={t('out.dash.refresh')}>
+              <RefreshCw size={18} className={loading ? 'spin' : ''} />
+            </button>
+          )
+        }
+      />
+
+      <div className="card dash-filters">
+        <Field label={t('out.dash.client')}>
+          <select
+            value={clientId}
+            onChange={(e) => {
+              setClientId(e.target.value)
+              setCampaignId('')
+            }}
+          >
+            <option value="">{t('out.dash.allClients')}</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('out.dash.campaign')}>
+          <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
+            <option value="">{t('out.dash.allCampaigns')}</option>
+            {campaignOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {clientId ? c.name : `${c.name} · ${clientName.get(c.clientId) ?? ''}`}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('out.dash.from')}>
+          <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+        </Field>
+        <Field label={t('out.dash.to')}>
+          <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        </Field>
+      </div>
+
+      <Section title={t('out.dash.overview')}>
+        <div className="list">
+          {overview.length === 0 && <div className="empty">{t('out.dash.noCampaigns')}</div>}
+          {overview.map(({ c, n, est }) => {
+            const open = () => navigate(`/outreach/clients/${c.clientId}/campaigns/${c.id}`)
+            const p = n.total ? Math.round((n.done / n.total) * 100) : 0
+            return (
+              <div key={c.id} className="list-item" role="link" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
+                <div className="grow stack" style={{ gap: 4 }}>
+                  <div className="title">
+                    {c.name} <span className="muted small">· {clientName.get(c.clientId)}</span>
+                  </div>
+                  <div className="camp-bar" aria-label={`${p}%`}>
+                    <div style={{ width: `${p}%` }} />
+                  </div>
+                  <div className="sub">
+                    {t('out.camp.progress', { done: n.done, total: n.total })} · {p}%
+                    {c.status === 'running' && est?.finish && <> · {t('out.camp.finish', { date: fmtDay(est.finish) })}</>}
+                    {c.status === 'paused' && n.open > 0 && <> · {t('out.dash.pausedLeft', { n: n.open })}</>}
+                  </div>
+                </div>
+                <div className="chips" style={{ flexWrap: 'nowrap' }}>
+                  {c.dryRun && (
+                    <span className="chip" title={t('out.camp.dryRun')}>
+                      <FlaskConical size={12} />
+                    </span>
+                  )}
+                  <span className={`chip ${statusTone(c.status)}`}>{t(`out.camp.status.${c.status}`)}</span>
+                </div>
+                <ChevronRight size={18} className="muted" />
+              </div>
+            )
+          })}
+        </div>
+      </Section>
+
+      {!remote && <div className="card muted small" style={{ padding: 12 }}>{t('out.dash.localNote')}</div>}
+
+      {remote && (
+        <>
+          <div className="muted small dash-updated">
+            {error ? <span className="danger">{error}</span> : updated ? t('out.dash.updated', { time: fmtDateTime(updated, locale, true) }) : t('out.sync.loading')}
+            {' · '}
+            {t('out.dash.autoRefresh')}
+          </div>
+
+          <Section title={t('out.dash.results')}>
+            <ResultTiles s={all} />
+            {all.simulated > 0 && <div className="muted small" style={{ marginTop: 8 }}>{t('out.dash.simulatedNote', { n: all.simulated })}</div>}
+            {days.length > 0 && (
+              <div className="dash-days" aria-label={t('out.dash.perDay')}>
+                {days.map((d) => (
+                  <div key={d.day} className="dash-day" title={`${fmtDay(d.day)}: ${d.n}`}>
+                    <div style={{ height: `${Math.max(4, (d.n / maxDay) * 100)}%` }} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+
+          {!campaignId && perCampaign.length > 0 && (
+            <Section title={t('out.dash.byCampaign')}>
+              <RateTable rows={perCampaign.map((r) => ({ key: r.id, name: campaignName.get(r.id) ?? t('out.dash.deleted'), s: r.t }))} />
+            </Section>
+          )}
+
+          {variants.size > 0 && (
+            <Section title={t('out.dash.byVariant')}>
+              <RateTable rows={[...variants.entries()].map(([id, s]) => ({ key: id, name: templateName.get(id) ?? t('out.dash.deleted'), s }))} />
+            </Section>
+          )}
+
+          <Section title={t('out.dash.links')}>
+            {links.length === 0 ? (
+              <div className="empty">{t('out.dash.noClicks')}</div>
+            ) : (
+              <div className="table-wrap">
+                <table className="dash-table">
+                  <thead>
+                    <tr>
+                      <th>{t('out.dash.link')}</th>
+                      <th className="num">{t('out.dash.clicksTotal')}</th>
+                      <th className="num">{t('out.dash.clicksUnique')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {links.map((l) => (
+                      <tr key={l.url}>
+                        <td>
+                          <div>{l.label}</div>
+                          <div className="muted small dash-url">{l.url}</div>
+                        </td>
+                        <td className="num">{l.total}</td>
+                        <td className="num">{l.unique}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        </>
+      )}
+    </>
+  )
+}
+
+function ResultTiles({ s }: { s: Totals }) {
+  const t = useT()
+  return (
+    <div className="camp-stats">
+      <Stat label={t('out.dash.sent')} value={s.sent} tone="primary" />
+      <Stat label={`${t('out.ev.delivered')} · ${pct(rate(s.delivered, s))}`} value={s.delivered} tone="ok" />
+      <Stat label={`${t('out.ev.bounced')} · ${pct(rate(s.bounced, s))}`} value={s.bounced} tone={s.bounced ? 'danger' : ''} />
+      <Stat label={`${t('out.ev.complained')} · ${pct(rate(s.complained, s), 2)}`} value={s.complained} tone={s.complained ? 'danger' : ''} />
+      <Stat label={`${t('out.ev.unsubscribed')} · ${pct(rate(s.unsubscribed, s))}`} value={s.unsubscribed} tone={s.unsubscribed ? 'warn' : ''} />
+      <Stat label={`${t('out.dash.clickedEmails')} · ${pct(rate(s.clicked, s))}`} value={s.clicked} />
+      <Stat label={t('out.dash.clicksTotal')} value={s.clicks} />
+      <Stat label={`${t('out.ev.opened')} · ${pct(rate(s.opened, s))}`} value={s.opened} hint={t('out.log.openNote')} />
+      {s.failed > 0 && <Stat label={t('out.camp.failed')} value={s.failed} tone="danger" />}
+    </div>
+  )
+}
+
+function RateTable({ rows }: { rows: { key: string; name: string; s: Totals }[] }) {
+  const t = useT()
+  return (
+    <div className="table-wrap">
+      <table className="dash-table">
+        <thead>
+          <tr>
+            <th />
+            <th className="num">{t('out.dash.sent')}</th>
+            <th className="num">{t('out.ev.delivered')}</th>
+            <th className="num">{t('out.ev.bounced')}</th>
+            <th className="num">{t('out.dash.complaintsShort')}</th>
+            <th className="num">{t('out.dash.unsubShort')}</th>
+            <th className="num">{t('out.dash.clickedEmails')}</th>
+            <th className="num" title={t('out.log.openNote')}>
+              {t('out.dash.opensShort')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ key, name, s }) => (
+            <tr key={key}>
+              <td>
+                {name}
+                {s.simulated > 0 && <span className="muted small"> · {t('out.dash.simulatedN', { n: s.simulated })}</span>}
+              </td>
+              <td className="num">{s.sent}</td>
+              <td className="num">{pct(rate(s.delivered, s))}</td>
+              <td className="num">{pct(rate(s.bounced, s))}</td>
+              <td className="num">{pct(rate(s.complained, s), 2)}</td>
+              <td className="num">{pct(rate(s.unsubscribed, s))}</td>
+              <td className="num">{pct(rate(s.clicked, s))}</td>
+              <td className="num muted">{pct(rate(s.opened, s), 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

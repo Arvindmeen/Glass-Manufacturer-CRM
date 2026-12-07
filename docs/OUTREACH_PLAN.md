@@ -20,7 +20,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ✅ done (deploy functions: SUPABASE_SETUP.md §5) |
 | 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ✅ done (setup: SUPABASE_SETUP.md §6) |
 | 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ✅ done (setup: SUPABASE_SETUP.md §7) |
-| 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ⏳ |
+| 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ✅ |
 | 9 | Reply tracking | Written evaluation first (Resend inbound vs. IMAP polling of the reply-to mailbox) → owner decides → build the chosen way, match replies to sent emails, reply rate in dashboard | ⏳ |
 | 10 | Lead research workflow + acceptance | Claude Code command in the repo (`/lead-research`): Zefix/Handelsregister search by purpose, web search per company, output CSV/JSON in the import schema with `source` + `research_note`, no paid LLM API; end-to-end acceptance tests (200 leads / 30 per day, suppression never sent, dashboard refresh) | ⏳ |
 
@@ -122,3 +122,17 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   (search, add many by hand, remove, CSV export; reasons unsubscribe / hard bounce / complaint / manual); campaign
   detail → delivered / bounced / complained with rates, opens as indicator, delivery chip per recipient, and a
   per-email timeline (prepared, handed to Resend, delivered, bounced, opened, link clicks, unsubscribed).
+
+## Phase 8 details
+
+- `/outreach/dashboard` (button on the Outreach page). Filters: client, campaign, date range (default last 30 days).
+- Campaigns overview from the store: progress bar, done/total, expected finish date for running campaigns, open
+  count for paused ones; click opens the campaign.
+- Results of the period (Supabase only, loaded on demand from `messages`, `link_clicks`, `message_events`): sent,
+  delivered, bounced, spam complaints, unsubscribed (all as rate of sent), emails with a click, total clicks, opens as
+  an indicator only; dry-run emails are counted apart. Emails per day as a small bar chart. Tables by campaign and by
+  template variant; clicks per link (total and unique emails).
+- Refreshes every 3 minutes (statistics and campaign progress) and with the refresh button.
+- Per-lead timeline: lead form → "History" lists every email to the lead (test emails too) with deliveries, bounces,
+  clicks and unsubscribes.
+- Numbers are computed in `src/outreach/stats.ts` (tested in `stats.test.ts`). No migration or function changes.
