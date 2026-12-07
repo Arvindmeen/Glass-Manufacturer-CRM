@@ -2,7 +2,8 @@
  * Supabase adapter: maps the outreach store (camelCase) to the SQL tables (snake_case),
  * applies write operations and loads everything the signed-in user may see (RLS filters).
  */
-import type { Lead, OutreachClient, OutreachDB, Product, SecretStatus, SendingDomain, Template } from '../types'
+import type { OutreachDB, SecretStatus } from '../types'
+import { clientFromRow, domainFromRow, leadFromRow, productFromRow, templateFromRow, toRow } from '../../../supabase/functions/_shared/outreach/rows.ts'
 import { getSupabase } from './supabase'
 
 export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates'
@@ -22,49 +23,9 @@ export type Op =
   | { kind: 'delete'; entity: Entity; ids: string[] }
   | { kind: 'secret'; clientId: string; key: string | null }
 
-/* ---------- mapping ---------- */
+/* ---------- mapping (shared with the edge functions) ---------- */
 
-const snake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
-const camel = (k: string) => k.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())
-
-/** Fields that exist only in the browser and never go to the database. */
-const LOCAL_ONLY = new Set<string>([])
-
-export function toRow(obj: object): Record<string, unknown> {
-  const row: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(obj)) if (!LOCAL_ONLY.has(k)) row[snake(k)] = v
-  return row
-}
-
-function fromRow<T>(row: Record<string, unknown>, keep: (keyof T)[]): T {
-  const out: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(row)) {
-    const ck = camel(k)
-    if ((keep as string[]).includes(ck)) out[ck] = v
-  }
-  return out as T
-}
-
-const CLIENT_KEYS: (keyof OutreachClient)[] = ['id', 'name', 'slug', 'companyName', 'companyAddress', 'website', 'timezone', 'sendDays', 'sendStart', 'sendEnd', 'spacingMinSec', 'spacingMaxSec', 'maxPerRecipientDomainPerDay', 'bouncePauseRate', 'complaintPauseRate', 'allowRepeatContact', 'archived', 'createdAt', 'updatedAt']
-const DOMAIN_KEYS: (keyof SendingDomain)[] = ['id', 'clientId', 'domain', 'fromName', 'fromEmail', 'replyTo', 'dailyLimit', 'providerStatus', 'active', 'createdAt', 'updatedAt']
-const LEAD_KEYS: (keyof Lead)[] = ['id', 'clientId', 'companyName', 'uid', 'legalForm', 'address', 'canton', 'purpose', 'website', 'email', 'contactName', 'source', 'researchNote', 'tags', 'custom', 'createdAt', 'updatedAt']
-const PRODUCT_KEYS: (keyof Product)[] = ['id', 'clientId', 'name', 'description', 'features', 'links', 'createdAt', 'updatedAt']
-const TEMPLATE_KEYS: (keyof Template)[] = ['id', 'clientId', 'name', 'subject', 'body', 'productId', 'archived', 'createdAt', 'updatedAt']
-
-const hhmm = (v: unknown) => String(v ?? '').slice(0, 5)
-
-export function clientFromRow(r: Record<string, unknown>): OutreachClient {
-  const c = fromRow<OutreachClient>(r, CLIENT_KEYS)
-  return {
-    ...c,
-    sendStart: hhmm(c.sendStart),
-    sendEnd: hhmm(c.sendEnd),
-    // numeric columns come back as strings
-    bouncePauseRate: Number(c.bouncePauseRate),
-    complaintPauseRate: Number(c.complaintPauseRate),
-    sendDays: (c.sendDays ?? []).map(Number),
-  }
-}
+export { clientFromRow, toRow }
 
 /* ---------- writes ---------- */
 
@@ -142,10 +103,10 @@ export async function loadRemote(): Promise<OutreachDB> {
   )
   return {
     clients: clients.map(clientFromRow),
-    domains: domains.map((r) => fromRow<SendingDomain>(r, DOMAIN_KEYS)),
-    leads: leads.map((r) => fromRow<Lead>(r, LEAD_KEYS)),
-    products: products.map((r) => fromRow<Product>(r, PRODUCT_KEYS)),
-    templates: templates.map((r) => fromRow<Template>(r, TEMPLATE_KEYS)),
+    domains: domains.map(domainFromRow),
+    leads: leads.map(leadFromRow),
+    products: products.map(productFromRow),
+    templates: templates.map(templateFromRow),
     secrets,
   }
 }

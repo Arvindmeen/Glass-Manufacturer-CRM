@@ -788,3 +788,13 @@ a.chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 .sync-bar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .login-wrap { display: grid; place-items: center; padding: 40px 12px; }
 .login-card { width: min(420px, 100%); padding: 22px; }
+
+/* Outreach phase 5: test send, public unsubscribe page */
+.test-send { display: grid; gap: 6px; margin-top: 10px; }
+.unsub-page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.unsub-card { width: min(460px, 100%); padding: 28px 24px; display: grid; gap: 10px; justify-items: center; text-align: center; }
+.unsub-card h1 { font-size: 1.4rem; margin: 4px 0 0; }
+.unsub-card p { margin: 0; }
+.unsub-icon { color: var(--muted, #888); }
+.unsub-icon.ok { color: var(--ok, #2e7d32); }
+.unsub-error { color: var(--danger, #c62828); font-size: 0.9rem; }

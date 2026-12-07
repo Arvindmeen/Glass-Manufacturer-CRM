@@ -191,6 +191,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
           </Field>
         </div>
         <Check label={t('out.f.allowRepeat')} checked={d.allowRepeatContact} onChange={(v) => set('allowRepeatContact', v)} />
+        <Check label={t('out.f.trackClicks')} checked={d.trackClicks} onChange={(v) => set('trackClicks', v)} />
         {!isNew && <Check label={t('out.f.archived')} checked={d.archived} onChange={(v) => set('archived', v)} />}
       </form>
     </Sheet>

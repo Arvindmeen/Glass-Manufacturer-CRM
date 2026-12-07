@@ -13,7 +13,9 @@ import { getSettings } from './store/settings'
 document.documentElement.lang = getSettings().lang
 
 // Password gate is switched off in src/config.ts until the owner turns it back on.
-const Gate = PASSWORD_GATE_ENABLED ? PasswordGate : Fragment
+// The unsubscribe page (/u/…) is for email recipients and is never behind the gate.
+const isPublicPage = location.pathname.startsWith('/u/')
+const Gate = PASSWORD_GATE_ENABLED && !isPublicPage ? PasswordGate : Fragment
 
 // Load saved data and decrypt the stored API key before the first render.
 void Promise.all([initDB(), initVault()]).then(() =>

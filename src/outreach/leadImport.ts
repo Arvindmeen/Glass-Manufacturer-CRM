@@ -3,6 +3,7 @@
  * Pure functions, no storage access; the schema is documented in docs/LEAD_IMPORT_SCHEMA.md.
  */
 import type { Lead, LeadCustom } from './types'
+import { customKey } from '../../supabase/functions/_shared/outreach/keys.ts'
 import { EMAIL_RE } from './validate'
 
 /** Lead fields that come from a file (everything but ids and timestamps). */
@@ -167,15 +168,7 @@ function toCustom(v: unknown): LeadCustom {
   return out
 }
 
-/** Template-safe key: letters, digits, underscore. "Tender Title" → "tender_title". */
-export const customKey = (k: string) =>
-  k
-    .trim()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+export { customKey } from '../../supabase/functions/_shared/outreach/keys.ts'
 
 export type RowError = 'company' | 'email'
 

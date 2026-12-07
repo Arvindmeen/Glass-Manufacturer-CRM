@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ChevronRight, FileText, Package, Pencil, Plus, Users } from 'lucide-react'
+import { AlertTriangle, ChevronRight, FileText, Package, Pencil, Plus, RefreshCw, Users } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { PageHead, Section, toast } from '../components/ui'
 import { ClientForm, DomainForm } from './forms'
 import { weekdayLabels } from './format'
-import { removeResendKey, setActiveClientId, setResendKey, useActiveClientId, useOutreach } from './store'
+import { reloadRemote, removeResendKey, setActiveClientId, setResendKey, useActiveClientId, useOutreach, useStoreStatus } from './store'
+import { checkDomainStatus, fnErrorText } from './backend/functions'
+import { footerProblems } from '../../supabase/functions/_shared/outreach/compose.ts'
 import type { SendingDomain } from './types'
 import { isSubdomain, RESEND_KEY_RE } from './validate'
 
@@ -18,6 +20,8 @@ export function OutreachClientPage() {
   const activeId = useActiveClientId()
   const [editing, setEditing] = useState(false)
   const [domainForm, setDomainForm] = useState<SendingDomain | 'new' | null>(null)
+  const remote = useStoreStatus().mode === 'remote'
+  const [checking, setChecking] = useState(false)
 
   const client = clients.find((c) => c.id === id)
   if (!client) return <Navigate to="/outreach" replace />
@@ -31,6 +35,20 @@ export function OutreachClientPage() {
     .map((d) => d.label)
     .join(', ')
   const pct = (f: number) => String(Math.round(f * 10000) / 100)
+
+  const checkDomains = async () => {
+    setChecking(true)
+    const r = await checkDomainStatus(client.id)
+    setChecking(false)
+    if (!r.ok) {
+      toast(fnErrorText(t, r.err))
+      return
+    }
+    await reloadRemote()
+    const list = r.data.domains
+    const missing = list.filter((d) => !d.found).map((d) => d.domain)
+    toast(t('out.dom.checked', { ok: list.filter((d) => d.status === 'verified').length, n: list.length }) + (missing.length ? ` ${t('out.dom.notFound', { list: missing.join(', ') })}` : ''))
+  }
 
   return (
     <>
@@ -80,6 +98,12 @@ export function OutreachClientPage() {
           <Row label={t('out.f.companyAddress')} value={client.companyAddress} />
           <Row label={t('out.f.website')} value={client.website} />
         </div>
+        {footerProblems(client).length > 0 && (
+          <div className="issue warn" style={{ marginTop: 8 }}>
+            <AlertTriangle size={16} />
+            <span>{t('out.footerMissing')}</span>
+          </div>
+        )}
       </Section>
 
       <Section title={t('out.section.rules')}>
@@ -89,15 +113,23 @@ export function OutreachClientPage() {
           <Row label={t('out.f.recipientCap')} value={client.maxPerRecipientDomainPerDay === null ? t('out.f.noCap') : t('out.perDay', { n: client.maxPerRecipientDomainPerDay })} />
           <Row label={t('out.f.autoPause')} value={t('out.pauseAt', { b: pct(client.bouncePauseRate), c: pct(client.complaintPauseRate) })} />
           <Row label={t('out.f.allowRepeat')} value={client.allowRepeatContact ? t('out.repeatOn') : t('out.repeatOff')} />
+          <Row label={t('out.f.trackClicks')} value={client.trackClicks ? t('out.trackOn') : t('out.trackOff')} />
         </div>
       </Section>
 
       <Section
         title={`${t('out.domains')} · ${t('out.capacity', { n: capacity })}`}
         action={
-          <button className="btn small" onClick={() => setDomainForm('new')}>
-            <Plus size={16} /> {t('common.add')}
-          </button>
+          <div className="row" style={{ gap: 6 }}>
+            {remote && own.length > 0 && secret && (
+              <button className="btn small ghost" onClick={checkDomains} disabled={checking}>
+                <RefreshCw size={16} /> {t('out.dom.check')}
+              </button>
+            )}
+            <button className="btn small" onClick={() => setDomainForm('new')}>
+              <Plus size={16} /> {t('common.add')}
+            </button>
+          </div>
         }
       >
         <div className="list card">

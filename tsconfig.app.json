@@ -23,6 +23,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
+  "include": ["src", "supabase/functions/_shared/outreach"],
   "exclude": ["src/**/*.test.ts"]
 }

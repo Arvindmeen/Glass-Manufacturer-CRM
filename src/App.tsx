@@ -17,10 +17,13 @@ import { OutreachProductsPage } from './outreach/OutreachProductsPage'
 import { OutreachTemplatesPage } from './outreach/OutreachTemplatesPage'
 import { OutreachTemplateEditor } from './outreach/OutreachTemplateEditor'
 import { OutreachShell } from './outreach/OutreachShell'
+import { UnsubscribePage } from './outreach/UnsubscribePage'
 
 export default function App() {
   return (
     <Routes>
+      {/* Public page for email recipients: no CRM navigation. */}
+      <Route path="u/:token" element={<UnsubscribePage />} />
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/companies" replace />} />
         <Route path="companies" element={<CompaniesPage />} />

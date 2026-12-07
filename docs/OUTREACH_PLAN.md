@@ -17,7 +17,7 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
 | 2 | Leads | Lead table (fixed fields + custom JSON), list/search/filter, edit, CSV/JSON import with per-client email dedup and an import report | ✅ done |
 | 3 | Products and templates | Products (name, description, features, links); templates per campaign with placeholder engine (`{{company.name}}`, `{{lead.custom.x}}`, `{{x\|fallback}}`, required → skip and flag); live preview with real lead data | ✅ done |
 | 4 | Supabase wiring and auth | Supabase client, email login, repository adapter switching local ↔ Supabase, data migration from local store, secrets moved to server (Resend key never in browser) | ✅ done (project connected, migrations 1–5 applied 2026-12-07) |
-| 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ⏳ |
+| 5 | Provider interface and Resend | `EmailProvider` interface, Resend implementation (edge function), test send to own address, unsubscribe link + `List-Unsubscribe` / one-click header, sender/company footer, link tracking redirect | ✅ done (deploy functions: SUPABASE_SETUP.md §5) |
 | 6 | Campaigns and the send queue | Campaign builder (lead filter/list, products, templates, domains), variant rotation stored per lead, dry-run, queue + cron sender: per-domain daily limit, optional per-recipient-domain limit, sending window (Europe/Zurich), random spacing, pause/resume/cancel, never-twice per client, suppression check | ⏳ |
 | 7 | Webhooks, suppression, auto-pause | Resend webhook function (delivered, bounced, complained, clicked, opened), signature check, unsubscribe endpoint, per-client suppression list, auto-pause on bounce/complaint threshold, per-email log | ⏳ |
 | 8 | Dashboard | Overview of clients/campaigns with progress and expected finish date; per campaign: sent, delivered, bounce/complaint/unsubscribe rate, clicks per link (total + unique), split by template variant; per-lead timeline; filters by client/campaign/date; opens shown only as an indicator | ⏳ |
@@ -78,3 +78,17 @@ Password gate: switched off on 2026-12-05 via `PASSWORD_GATE_ENABLED` in `src/co
   user, reload, sign out), "Upload to Supabase" for data saved in the browser earlier.
 - Migration `20261205000004_outreach_secret_delete.sql`; CSP allows `*.supabase.co`; secret scanner also
   catches Resend keys and service-role keys; setup guide [SUPABASE_SETUP.md](./SUPABASE_SETUP.md).
+
+## Phase 5 details
+
+- Shared code for browser and edge functions in `supabase/functions/_shared/outreach/` (the app re-exports it):
+  types, row mapping, template engine, `provider.ts` (`EmailProvider` interface), `resend.ts` (Resend implementation
+  with idempotency key, retryable vs. permanent errors, domain status), `compose.ts` (HTML document, plain text,
+  legal footer, `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, click-tracking links),
+  `tokens.ts` (HMAC-signed unsubscribe/click tokens).
+- Migration `20261207000006_outreach_messages.sql`: `messages` (every email handed to the provider, kind test/campaign),
+  `link_clicks`, `suppressions` (per client; used by the queue in phase 6, webhooks in phase 7), `clients.track_clicks`.
+- Edge functions `send-test`, `domain-status`, `click`, `unsubscribe` (setup: [SUPABASE_SETUP.md](./SUPABASE_SETUP.md) §5).
+- App: **Test send to me** in the template editor (saved version, preview lead, choice of sending domain), click-tracking
+  switch per client, footer check (company name + postal address required), **Check in Resend** for domains,
+  public page `/u/<token>` (DE/EN, confirm button, never behind the password gate).

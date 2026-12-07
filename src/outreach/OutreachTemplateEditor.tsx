@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Send, Wand2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wand2 } from 'lucide-react'
 import { useT, type TKey } from '../i18n'
 import { useSettings } from '../store/settings'
 import { Field, PageHead, Section, toast } from '../components/ui'
@@ -9,6 +9,7 @@ import type { Template } from './types'
 import { blankTemplate, deleteTemplate, saveTemplate, useOutreach } from './store'
 import { buildContext, checkTemplate, leadsMissing, PLACEHOLDER_PATHS, renderTemplate, type Block, type Inline } from './template'
 import { customKey } from './leadImport'
+import { TestSend } from './TestSend'
 
 const EXAMPLE: Record<'de' | 'en', { name: string; subject: string; body: string }> = {
   de: {
@@ -257,10 +258,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
                 ))}
               </div>
             )}
-            <button className="btn" style={{ marginTop: 10 }} disabled title={t('out.tpl.testSendLater')}>
-              <Send size={16} /> {t('out.tpl.testSend')}
-            </button>
-            <span className="muted small" style={{ marginLeft: 8 }}>{t('out.tpl.testSendLater')}</span>
+            <TestSend clientId={clientId} templateId={saved?.id} dirty={dirty} domains={db.domains.filter((x) => x.clientId === clientId)} lead={lead} />
           </Section>
 
           {leads.length > 0 && (

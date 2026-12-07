@@ -1,0 +1,17 @@
+# Supabase CLI settings used by `supabase functions deploy`.
+project_id = "drrugmsxjigcpsmilzso"
+
+# The gateway JWT check is off for every function: send-test and domain-status check the
+# signed-in user themselves (auth.getUser + client_members role), which also works with the
+# new asymmetric JWT signing keys; click and unsubscribe are public and use signed tokens.
+[functions.send-test]
+verify_jwt = false
+
+[functions.domain-status]
+verify_jwt = false
+
+[functions.click]
+verify_jwt = false
+
+[functions.unsubscribe]
+verify_jwt = false

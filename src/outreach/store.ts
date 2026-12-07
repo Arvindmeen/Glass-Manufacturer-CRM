@@ -209,6 +209,7 @@ export function blankClient(): OutreachClient {
     bouncePauseRate: 0.05,
     complaintPauseRate: 0.003,
     allowRepeatContact: false,
+    trackClicks: true,
     archived: false,
     createdAt: t,
     updatedAt: t,
