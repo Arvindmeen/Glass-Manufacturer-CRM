@@ -621,4 +621,5 @@ export const de: Record<TKey, string> = {
   'out.dash.autoReply': "automatisch",
   'out.dash.notForwarded': "nicht weitergeleitet: {reason}",
   'out.dash.unmatched': "keiner E-Mail zugeordnet",
+  'out.imp.batchTag': "Tag für alle importierten Leads (optional, diese Liste in einer Kampagne wählen)",
 }

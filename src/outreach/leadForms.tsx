@@ -185,6 +185,7 @@ export function ImportSheet({ clientId, onClose }: { clientId: string; onClose: 
   const [rows, setRows] = useState<RawRow[] | null>(null)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<DuplicateMode>('skip')
+  const [batchTag, setBatchTag] = useState('')
 
   const read = (content: string, name: string) => {
     setError('')
@@ -220,7 +221,10 @@ export function ImportSheet({ clientId, onClose }: { clientId: string; onClose: 
             disabled={!plan || count === 0}
             onClick={() => {
               if (!plan) return
-              const r = applyImport(clientId, plan)
+              // optional tag on every imported lead: the batch becomes a list a campaign can select
+              const tag = batchTag.trim()
+              const withTag = <T extends { tags: string[] }>(f: T): T => (tag ? { ...f, tags: [...new Set([...f.tags, tag])] } : f)
+              const r = applyImport(clientId, tag ? { ...plan, add: plan.add.map(withTag), update: plan.update.map((u) => ({ ...u, fields: withTag(u.fields) })) } : plan)
               toast(t('out.imp.done', { added: r.added, updated: r.updated }))
               close()
             }}
@@ -278,6 +282,10 @@ export function ImportSheet({ clientId, onClose }: { clientId: string; onClose: 
               </button>
             ))}
           </div>
+        </Field>
+
+        <Field label={t('out.imp.batchTag')}>
+          <input className="input" value={batchTag} onChange={(e) => setBatchTag(e.target.value)} placeholder="simap-2026-12" />
         </Field>
 
         {error && <div className="error" role="alert">{error}</div>}

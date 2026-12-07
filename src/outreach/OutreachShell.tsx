@@ -4,7 +4,7 @@ import { Cloud, HardDrive, LogOut, RefreshCw, Upload } from 'lucide-react'
 import { useT } from '../i18n'
 import { Field, toast } from '../components/ui'
 import { getAuth, sendMagicLink, signInWithPassword, signOut, signUp, startAuth, subscribeAuth, supabaseConfigured } from './backend/supabase'
-import { enterLocal, enterRemote, localSummary, reloadRemote, SYNC_ERROR, uploadLocalToRemote, useStoreStatus } from './store'
+import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, uploadLocalToRemote, useStoreStatus } from './store'
 
 const useAuth = () => useSyncExternalStore(subscribeAuth, getAuth)
 
@@ -21,15 +21,15 @@ export function OutreachShell() {
   useEffect(() => startAuth(), [])
 
   useEffect(() => {
-    if (userId) void enterRemote()
+    if (userId) void enterRemote(userId)
     else enterLocal()
   }, [userId])
 
   useEffect(() => {
     const onErr = (e: Event) => toast(t('out.sync.failed', { msg: String((e as CustomEvent).detail ?? '') }))
     window.addEventListener(SYNC_ERROR, onErr)
-    // Pick up changes made by teammates when coming back to the tab.
-    const onFocus = () => void reloadRemote()
+    // Pick up changes made by teammates when coming back to the tab (at most every 30 s).
+    const onFocus = () => reloadRemoteIfStale(30_000)
     window.addEventListener('focus', onFocus)
     return () => {
       window.removeEventListener(SYNC_ERROR, onErr)
@@ -84,7 +84,7 @@ function StatusBar() {
   }
 
   const local = localSummary()
-  const offerUpload = !dismissed && store.mode === 'remote' && store.state === 'ready' && local.clients > 0
+  const offerUpload = !dismissed && !local.hidden && store.mode === 'remote' && store.state === 'ready' && local.clients > 0
 
   return (
     <>
@@ -94,7 +94,13 @@ function StatusBar() {
         <button className="btn small ghost" onClick={() => void reloadRemote()} aria-label={t('out.sync.reload')} title={t('out.sync.reload')}>
           <RefreshCw size={14} />
         </button>
-        <button className="btn small ghost" onClick={() => void signOut()}>
+        <button
+          className="btn small ghost"
+          onClick={() => {
+            clearRemoteCache()
+            void signOut()
+          }}
+        >
           <LogOut size={14} /> {t('out.sync.signOut')}
         </button>
       </div>
@@ -120,7 +126,13 @@ function StatusBar() {
           >
             {t('out.sync.upload')}
           </button>
-          <button className="btn small ghost" onClick={() => setDismissed(true)}>
+          <button
+            className="btn small ghost"
+            onClick={() => {
+              hideUploadOffer()
+              setDismissed(true)
+            }}
+          >
             {t('common.hide')}
           </button>
         </div>

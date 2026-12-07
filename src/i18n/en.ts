@@ -632,6 +632,7 @@ export const en = {
   'out.dash.autoReply': "automatic",
   'out.dash.notForwarded': "not forwarded: {reason}",
   'out.dash.unmatched': "not matched to an email",
+  'out.imp.batchTag': "Tag for all imported leads (optional, select this list in a campaign)",
 }
 
 export type TKey = keyof typeof en

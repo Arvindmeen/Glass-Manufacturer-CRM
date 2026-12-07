@@ -118,8 +118,23 @@ async function optional(p: Promise<Record<string, unknown>[]>) {
 }
 
 export async function loadRemote(): Promise<OutreachDB> {
-  const [clients, domains, leads, products, templates, campaigns, recipients, suppressions] = await Promise.all([
-    selectAll(TABLE.clients),
+  const sb = await getSupabase()
+  const clientsP = selectAll(TABLE.clients)
+  // key status per client starts as soon as the clients are there, in parallel with the rest
+  const secretsP = clientsP.then(async (clients) => {
+    const out: SecretStatus[] = []
+    await Promise.all(
+      clients.map(async (c) => {
+        const { data } = await sb.rpc('client_secret_status', { cid: c.id })
+        for (const s of (data ?? []) as { provider: string; key_hint: string; updated_at: string }[]) {
+          if (s.key_hint && (s.provider === 'resend' || s.provider === 'resend_webhook')) out.push({ clientId: String(c.id), provider: s.provider, keyHint: s.key_hint, updatedAt: s.updated_at })
+        }
+      }),
+    )
+    return out
+  })
+  const [clients, domains, leads, products, templates, campaigns, recipients, suppressions, secrets] = await Promise.all([
+    clientsP,
     selectAll(TABLE.domains),
     selectAll(TABLE.leads),
     selectAll(TABLE.products),
@@ -127,17 +142,8 @@ export async function loadRemote(): Promise<OutreachDB> {
     optional(selectAll(TABLE.campaigns)),
     optional(selectAll(TABLE.recipients, ['campaign_id', 'position'])),
     optional(selectAll('suppressions', ['created_at', 'email'])),
+    secretsP,
   ])
-  const sb = await getSupabase()
-  const secrets: SecretStatus[] = []
-  await Promise.all(
-    clients.map(async (c) => {
-      const { data } = await sb.rpc('client_secret_status', { cid: c.id })
-      for (const s of (data ?? []) as { provider: string; key_hint: string; updated_at: string }[]) {
-        if (s.key_hint && (s.provider === 'resend' || s.provider === 'resend_webhook')) secrets.push({ clientId: String(c.id), provider: s.provider, keyHint: s.key_hint, updatedAt: s.updated_at })
-      }
-    }),
-  )
   return {
     clients: clients.map(clientFromRow),
     domains: domains.map(domainFromRow),

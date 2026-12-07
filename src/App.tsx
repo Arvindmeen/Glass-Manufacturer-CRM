@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { CompaniesPage } from './pages/CompaniesPage'
@@ -10,21 +11,24 @@ import { InboxPage } from './pages/InboxPage'
 import { LeadsPage } from './pages/LeadsPage'
 import { SimapPage } from './pages/SimapPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { OutreachPage } from './outreach/OutreachPage'
-import { OutreachClientPage } from './outreach/OutreachClientPage'
-import { OutreachLeadsPage } from './outreach/OutreachLeadsPage'
-import { OutreachProductsPage } from './outreach/OutreachProductsPage'
-import { OutreachTemplatesPage } from './outreach/OutreachTemplatesPage'
-import { OutreachTemplateEditor } from './outreach/OutreachTemplateEditor'
-import { OutreachShell } from './outreach/OutreachShell'
-import { UnsubscribePage } from './outreach/UnsubscribePage'
-import { OutreachCampaignsPage } from './outreach/OutreachCampaignsPage'
-import { OutreachCampaignPage } from './outreach/OutreachCampaignPage'
-import { OutreachSuppressionsPage } from './outreach/OutreachSuppressionsPage'
-import { OutreachDashboardPage } from './outreach/OutreachDashboardPage'
+
+// Outreach screens load on demand (own chunks): the CRM starts faster.
+const OutreachPage = lazy(() => import('./outreach/OutreachPage').then((m) => ({ default: m.OutreachPage })))
+const OutreachClientPage = lazy(() => import('./outreach/OutreachClientPage').then((m) => ({ default: m.OutreachClientPage })))
+const OutreachLeadsPage = lazy(() => import('./outreach/OutreachLeadsPage').then((m) => ({ default: m.OutreachLeadsPage })))
+const OutreachProductsPage = lazy(() => import('./outreach/OutreachProductsPage').then((m) => ({ default: m.OutreachProductsPage })))
+const OutreachTemplatesPage = lazy(() => import('./outreach/OutreachTemplatesPage').then((m) => ({ default: m.OutreachTemplatesPage })))
+const OutreachTemplateEditor = lazy(() => import('./outreach/OutreachTemplateEditor').then((m) => ({ default: m.OutreachTemplateEditor })))
+const OutreachShell = lazy(() => import('./outreach/OutreachShell').then((m) => ({ default: m.OutreachShell })))
+const UnsubscribePage = lazy(() => import('./outreach/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })))
+const OutreachCampaignsPage = lazy(() => import('./outreach/OutreachCampaignsPage').then((m) => ({ default: m.OutreachCampaignsPage })))
+const OutreachCampaignPage = lazy(() => import('./outreach/OutreachCampaignPage').then((m) => ({ default: m.OutreachCampaignPage })))
+const OutreachSuppressionsPage = lazy(() => import('./outreach/OutreachSuppressionsPage').then((m) => ({ default: m.OutreachSuppressionsPage })))
+const OutreachDashboardPage = lazy(() => import('./outreach/OutreachDashboardPage').then((m) => ({ default: m.OutreachDashboardPage })))
 
 export default function App() {
   return (
+    <Suspense fallback={<div className="empty" />}>
     <Routes>
       {/* Public page for email recipients: no CRM navigation. */}
       <Route path="u/:token" element={<UnsubscribePage />} />
@@ -56,5 +60,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/companies" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   )
 }

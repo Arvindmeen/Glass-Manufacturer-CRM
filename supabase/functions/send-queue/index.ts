@@ -104,7 +104,18 @@ Deno.serve(async (req): Promise<Response> => {
           }
         }
       }
-      if (!progress) break
+      if (!progress) {
+        // Spacing shorter than the cron interval: wait for the next free domain slot inside this run.
+        const waits = live
+          .flatMap((c) => c.domainIds)
+          .map((id) => domains.get(id)?.nextSendAt)
+          .filter((t): t is string => Boolean(t))
+          .map((t) => new Date(t).getTime() - Date.now())
+          .filter((ms) => ms > 0)
+        const wait = waits.length ? Math.min(...waits) : Infinity
+        if (!Number.isFinite(wait) || Date.now() - started + wait >= BUDGET_MS) break
+        await new Promise((r) => setTimeout(r, wait + 50))
+      }
     }
 
     // Finished campaigns: nothing queued or in progress any more.

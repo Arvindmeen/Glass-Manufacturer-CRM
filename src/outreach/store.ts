@@ -18,6 +18,11 @@ import { applyOps, loadRemote, type Op } from './backend/remote'
  */
 const KEY = 'glasscrm:outreach:v1'
 const ACTIVE_KEY = 'glasscrm:outreach:active'
+/** Last Supabase snapshot per user: shown at once on the next visit, then refreshed. */
+const CACHE_PREFIX = 'glasscrm:outreach:cache:'
+const CACHE_MAX = 4_000_000 // characters; bigger data is simply not cached
+const UPLOADED_KEY = 'glasscrm:outreach:v1:uploaded'
+const HIDE_UPLOAD_KEY = 'glasscrm:outreach:upload-hidden'
 export const SYNC_ERROR = 'glasscrm:outreach-sync-error'
 
 interface Snapshot {
@@ -116,6 +121,7 @@ function commit(next: OutreachDB, ops: Op[] = []) {
   snap = { rev: snap.rev + 1, db: next }
   if (isRemote()) {
     if (ops.length) applyOps(ops).catch(syncFailed)
+    writeCache()
   } else {
     try {
       localStorage.setItem(KEY, JSON.stringify(snap))
@@ -127,15 +133,60 @@ function commit(next: OutreachDB, ops: Op[] = []) {
   emit()
 }
 
-/** Switch to Supabase (after sign-in) and load the user's data. Local data stays untouched. */
-export async function enterRemote() {
-  setStatus({ mode: 'remote', state: 'loading' })
-  snap = { rev: snap.rev + 1, db: empty() }
+let cacheKey = ''
+let cacheTimer: ReturnType<typeof setTimeout> | undefined
+
+function readCache(key: string): OutreachDB | null {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? sanitize(JSON.parse(raw) as OutreachDB) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCache() {
+  clearTimeout(cacheTimer)
+  if (!cacheKey || !isRemote()) return
+  const key = cacheKey
+  const db = snap.db
+  cacheTimer = setTimeout(() => {
+    try {
+      const raw = JSON.stringify(db)
+      if (raw.length <= CACHE_MAX) localStorage.setItem(key, raw)
+      else localStorage.removeItem(key)
+    } catch {
+      // storage full or blocked: run without cache
+    }
+  }, 300)
+}
+
+/** Remove cached Supabase data from this browser (on sign-out). */
+export function clearRemoteCache() {
+  clearTimeout(cacheTimer)
+  cacheKey = ''
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k)
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Switch to Supabase (after sign-in). Shows this user's last snapshot at once (if any) and
+ * refreshes it in the background. Local data stays untouched.
+ */
+export async function enterRemote(userId = '') {
+  cacheKey = userId ? CACHE_PREFIX + userId : ''
+  const cached = cacheKey ? readCache(cacheKey) : null
+  setStatus({ mode: 'remote', state: cached ? 'ready' : 'loading' })
+  snap = { rev: snap.rev + 1, db: cached ?? empty() }
   emit()
   await reloadRemote()
 }
 
 let loadSeq = 0
+let lastLoaded = 0
 export async function reloadRemote() {
   if (!isRemote()) return
   const seq = ++loadSeq
@@ -143,12 +194,22 @@ export async function reloadRemote() {
     const db = await loadRemote()
     if (seq !== loadSeq || !isRemote()) return
     snap = { rev: snap.rev + 1, db: sanitize(db) }
+    lastLoaded = Date.now()
     setStatus({ mode: 'remote', state: 'ready' })
     emit()
+    writeCache()
   } catch (e) {
     if (seq !== loadSeq) return
-    setStatus({ mode: 'remote', state: 'error', error: e instanceof Error ? e.message : String(e) })
+    const msg = e instanceof Error ? e.message : String(e)
+    // with cached data on screen keep working and only report the failed refresh
+    if (status.mode === 'remote' && status.state === 'ready') window.dispatchEvent(new CustomEvent(SYNC_ERROR, { detail: msg }))
+    else setStatus({ mode: 'remote', state: 'error', error: msg })
   }
+}
+
+/** Reload only when the data is older than `maxAgeMs` (tab focus). */
+export function reloadRemoteIfStale(maxAgeMs = 30_000) {
+  if (Date.now() - lastLoaded > maxAgeMs) void reloadRemote()
 }
 
 /** Back to the browser store (after sign-out, or when Supabase is not configured). */
@@ -161,8 +222,24 @@ export function enterLocal() {
 
 /** What is stored in this browser (shown as "upload to Supabase" when signed in). */
 export function localSummary() {
-  const db = loadLocal().db
-  return { clients: db.clients.length, leads: db.leads.length, products: db.products.length, templates: db.templates.length, domains: db.domains.length }
+  const s = loadLocal()
+  const db = s.db
+  let hidden = false
+  try {
+    hidden = localStorage.getItem(HIDE_UPLOAD_KEY) === String(s.rev)
+  } catch {
+    // ignore
+  }
+  return { clients: db.clients.length, leads: db.leads.length, products: db.products.length, templates: db.templates.length, domains: db.domains.length, hidden }
+}
+
+/** "Hide" on the upload offer: remembered until the browser data changes. */
+export function hideUploadOffer() {
+  try {
+    localStorage.setItem(HIDE_UPLOAD_KEY, String(loadLocal().rev))
+  } catch {
+    // ignore
+  }
 }
 
 /** Copies the browser data (incl. encrypted Resend keys) to Supabase, then reloads. Re-running is safe. */
@@ -184,6 +261,14 @@ export async function uploadLocalToRemote() {
     if (key) ops.push({ kind: 'secret', clientId: s.clientId, key })
   }
   await applyOps(ops.filter((o) => (o.kind !== 'insert' && o.kind !== 'upsert') || o.rows.length > 0))
+  // Uploaded: keep a backup copy, but stop offering it again (the banner came back after reload).
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) localStorage.setItem(UPLOADED_KEY, raw)
+    localStorage.removeItem(KEY)
+  } catch {
+    // ignore
+  }
   await reloadRemote()
 }
 
