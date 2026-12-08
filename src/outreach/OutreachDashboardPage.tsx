@@ -4,6 +4,7 @@ import { ChevronRight, FlaskConical, RefreshCw } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { formatDate } from '../lib/format'
 import { Field, PageHead, Section } from '../components/ui'
+import { DatePicker, Select } from '../components/Dropdown'
 import { reloadRemote, useOutreach, useStoreStatus } from './store'
 import { estimateFinish } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { campaignCounts, fmtDateTime, statusTone } from './campaignUtil'
@@ -117,37 +118,49 @@ export function OutreachDashboardPage() {
       />
 
       <div className="card dash-filters">
-        <Field label={t('out.dash.client')}>
-          <select
+        <Field label={t('out.dash.client')} group>
+          <Select
+            label={t('out.dash.client')}
             value={clientId}
-            onChange={(e) => {
-              setClientId(e.target.value)
+            onChange={(v) => {
+              setClientId(v ?? '')
               setCampaignId('')
             }}
-          >
-            <option value="">{t('out.dash.allClients')}</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            options={[{ value: '', label: t('out.dash.allClients') }, ...clients.map((c) => ({ value: c.id, label: c.name }))]}
+          />
         </Field>
-        <Field label={t('out.dash.campaign')}>
-          <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-            <option value="">{t('out.dash.allCampaigns')}</option>
-            {campaignOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {clientId ? c.name : `${c.name} · ${clientName.get(c.clientId) ?? ''}`}
-              </option>
-            ))}
-          </select>
+        <Field label={t('out.dash.campaign')} group>
+          <Select
+            label={t('out.dash.campaign')}
+            value={campaignId}
+            onChange={(v) => setCampaignId(v ?? '')}
+            options={[
+              { value: '', label: t('out.dash.allCampaigns') },
+              ...campaignOptions.map((c) => ({ value: c.id, label: c.name, sub: clientId ? undefined : clientName.get(c.clientId) })),
+            ]}
+          />
         </Field>
-        <Field label={t('out.dash.from')}>
-          <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+        <Field label={t('out.dash.from')} group>
+          <DatePicker
+            label={t('out.dash.from')}
+            value={from}
+            onChange={(v) => {
+              if (!v) return
+              setFrom(v)
+              if (v > to) setTo(v)
+            }}
+          />
         </Field>
-        <Field label={t('out.dash.to')}>
-          <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
+        <Field label={t('out.dash.to')} group>
+          <DatePicker
+            label={t('out.dash.to')}
+            value={to}
+            onChange={(v) => {
+              if (!v) return
+              setTo(v)
+              if (v < from) setFrom(v)
+            }}
+          />
         </Field>
       </div>
 

@@ -824,9 +824,12 @@ a.chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 .timeline-detail { word-break: break-all; color: var(--muted); }
 
 /* Outreach phase 8: dashboard */
-.dash-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; margin-bottom: 12px; }
+.dash-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px; margin-bottom: 12px; }
 .dash-filters .field { margin: 0; }
-@media (max-width: 699px) { .dash-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* four in a row only when the content area is wide enough (sidebar takes 220px from 900px up);
+   otherwise client + campaign on one row and the two dates below; phone: one per row */
+@media (max-width: 1199px) { .dash-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 479px) { .dash-filters { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 .dash-updated { margin: 4px 0 8px; }
 .dash-days { display: flex; align-items: flex-end; gap: 2px; height: 60px; margin-top: 12px; }
 .dash-day { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 3px; }
