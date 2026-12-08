@@ -1,10 +1,10 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Cloud, HardDrive, LogOut, RefreshCw, Upload } from 'lucide-react'
 import { useT } from '../i18n'
 import { Field, toast } from '../components/ui'
 import { getAuth, sendMagicLink, signInWithPassword, signOut, signUp, startAuth, subscribeAuth, supabaseConfigured } from './backend/supabase'
-import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, uploadLocalToRemote, useStoreStatus } from './store'
+import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, SYNC_READ_ONLY, uploadLocalToRemote, useStoreStatus } from './store'
 
 const useAuth = () => useSyncExternalStore(subscribeAuth, getAuth)
 
@@ -26,7 +26,10 @@ export function OutreachShell() {
   }, [userId])
 
   useEffect(() => {
-    const onErr = (e: Event) => toast(t('out.sync.failed', { msg: String((e as CustomEvent).detail ?? '') }))
+    const onErr = (e: Event) => {
+      const msg = String((e as CustomEvent).detail ?? '')
+      toast(msg === SYNC_READ_ONLY ? t('out.sync.readOnly') : t('out.sync.failed', { msg }))
+    }
     window.addEventListener(SYNC_ERROR, onErr)
     // Pick up changes made by teammates when coming back to the tab (at most every 30 s).
     const onFocus = () => reloadRemoteIfStale(30_000)
@@ -66,7 +69,9 @@ export function OutreachShell() {
   return (
     <>
       <StatusBar />
-      <Outlet />
+      <Suspense fallback={<div className="empty" />}>
+        <Outlet />
+      </Suspense>
     </>
   )
 }

@@ -39,6 +39,11 @@ export { clientFromRow, toRow }
 
 const CHUNK = 500
 
+/** Same code Postgres uses for a refused write, so the store shows the read-only message. */
+function readOnly() {
+  return Object.assign(new Error('permission denied'), { code: '42501' })
+}
+
 async function applyOne(op: Op) {
   const sb = await getSupabase()
   if (op.kind === 'secret') {
@@ -58,8 +63,13 @@ async function applyOne(op: Op) {
   }
   const table = TABLE[op.entity]
   if (op.kind === 'deleteMatch') {
-    const { error } = await sb.from(table).delete().match(op.match)
+    const { error, count } = await sb.from(table).delete({ count: 'exact' }).match(op.match)
     if (error) throw error
+    if (count === 0) {
+      // RLS hides rows a viewer may not delete instead of raising: check the row is really gone.
+      const { data } = await sb.from(table).select('*').match(op.match).limit(1)
+      if (data?.length) throw readOnly()
+    }
     return
   }
   if (op.kind === 'deleteBy') {
@@ -76,8 +86,14 @@ async function applyOne(op: Op) {
     }
   } else {
     for (let i = 0; i < op.ids.length; i += CHUNK) {
-      const { error } = await sb.from(table).delete().in('id', op.ids.slice(i, i + CHUNK))
+      const ids = op.ids.slice(i, i + CHUNK)
+      const { error, count } = await sb.from(table).delete({ count: 'exact' }).in('id', ids)
       if (error) throw error
+      if (count !== null && count < ids.length) {
+        // Fewer rows deleted than asked: RLS silently skips rows this user may not delete.
+        const { data } = await sb.from(table).select('id').in('id', ids).limit(1)
+        if (data?.length) throw readOnly()
+      }
     }
   }
 }

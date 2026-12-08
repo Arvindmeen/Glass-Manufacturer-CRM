@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSubdomain, normalizeDomain, RESEND_KEY_RE, slugify, validateClient, validateDomain } from './validate'
+import { isSubdomain, normalizeDomain, parseEmailList, RESEND_KEY_RE, slugify, validateClient, validateDomain, WEBSITE_RE } from './validate'
 import type { OutreachClient, SendingDomain } from './types'
 
 const client = (o: Partial<OutreachClient> = {}): OutreachClient => ({
@@ -45,5 +45,16 @@ describe('outreach validation', () => {
   it('recognises Resend keys', () => {
     expect(RESEND_KEY_RE.test('re_123456789abcdefghij')).toBe(true)
     expect(RESEND_KEY_RE.test('sk-123456789abcdefghij')).toBe(false)
+  })
+  it('checks client websites', () => {
+    for (const ok of ['acme.ch', 'www.acme.ch', 'https://acme.ch/de/', 'http://shop.acme-glas.ch:8080/x']) expect(WEBSITE_RE.test(ok)).toBe(true)
+    for (const bad of ['acme', 'acme .ch', 'https://', 'ftp://acme.ch', '-acme.ch']) expect(WEBSITE_RE.test(bad)).toBe(false)
+    expect(validateClient(client({ website: 'acme' }), []).website).toBe('out.err.website')
+    expect(validateClient(client({ website: ' acme.ch ' }), []).website).toBeUndefined()
+  })
+  it('reads addresses from pasted text', () => {
+    expect(parseEmailList('"Hans Muster" <Hans@Firma.ch>, mailto:info@acme.ch; hans@firma.ch\nkein-at')).toEqual(['hans@firma.ch', 'info@acme.ch'])
+    expect(parseEmailList('broken@ x@y.ch')).toEqual(['broken@', 'x@y.ch'])
+    expect(parseEmailList('')).toEqual([])
   })
 })

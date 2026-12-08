@@ -7,7 +7,7 @@ import { Field, PageHead, Section, toast } from '../components/ui'
 import { ToggleChips } from '../components/Dropdown'
 import type { Campaign, Lead, OutreachClient, Recipient, RecipientStatus, SendingDomain, Template } from './types'
 import { blankCampaign, deleteCampaign, reloadRemote, saveCampaign, setCampaignStatus, startCampaign, useOutreach, useStoreStatus } from './store'
-import { buildContext, renderTemplate } from './template'
+import { buildContext, checkTemplate, renderTemplate } from './template'
 import { estimateFinish, planRecipients, selectLeads, skipCode, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { footerProblems } from '../../supabase/functions/_shared/outreach/compose.ts'
 import { campaignCounts, fmtDateTime, pauseText, skipText, statusTone } from './campaignUtil'
@@ -110,6 +110,13 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
   if (queued.length === 0) blockers.push(t('out.camp.needRecipients'))
   if (footer.length) blockers.push(t('out.footerMissing'))
   if (!hasKey && !d.dryRun) blockers.push(t('out.fn.no_provider_key'))
+  // real sends: Resend refuses every email from a domain it has not verified
+  if (!d.dryRun && chosenDomains.some((x) => x.active) && !chosenDomains.some((x) => x.active && x.providerStatus === 'verified')) blockers.push(t('out.camp.needVerified'))
+  // a template with unknown or broken placeholders would skip every recipient
+  for (const tid of d.templateIds) {
+    const tpl = templates.find((x) => x.id === tid)
+    if (tpl && checkTemplate(tpl).unknown.length) blockers.push(t('out.camp.badTemplate', { name: tpl.name }))
+  }
   if (!remote) blockers.push(t('out.camp.needSupabase'))
 
   const save = () => {

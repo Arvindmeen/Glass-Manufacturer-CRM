@@ -2,15 +2,17 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { CompaniesPage } from './pages/CompaniesPage'
-import { CompanyPage } from './pages/CompanyPage'
-import { PeoplePage } from './pages/PeoplePage'
-import { PersonPage } from './pages/PersonPage'
-import { TasksPage } from './pages/TasksPage'
-import { KnowledgePage } from './pages/KnowledgePage'
-import { InboxPage } from './pages/InboxPage'
-import { LeadsPage } from './pages/LeadsPage'
-import { SimapPage } from './pages/SimapPage'
-import { SettingsPage } from './pages/SettingsPage'
+
+// The start page (companies) is in the main bundle; every other screen loads on demand in its own chunk.
+const CompanyPage = lazy(() => import('./pages/CompanyPage').then((m) => ({ default: m.CompanyPage })))
+const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })))
+const PersonPage = lazy(() => import('./pages/PersonPage').then((m) => ({ default: m.PersonPage })))
+const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })))
+const KnowledgePage = lazy(() => import('./pages/KnowledgePage').then((m) => ({ default: m.KnowledgePage })))
+const InboxPage = lazy(() => import('./pages/InboxPage').then((m) => ({ default: m.InboxPage })))
+const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })))
+const SimapPage = lazy(() => import('./pages/SimapPage').then((m) => ({ default: m.SimapPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 // Outreach screens load on demand (own chunks): the CRM starts faster.
 const OutreachPage = lazy(() => import('./outreach/OutreachPage').then((m) => ({ default: m.OutreachPage })))

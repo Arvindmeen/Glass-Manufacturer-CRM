@@ -24,6 +24,8 @@ const CACHE_MAX = 4_000_000 // characters; bigger data is simply not cached
 const UPLOADED_KEY = 'glasscrm:outreach:v1:uploaded'
 const HIDE_UPLOAD_KEY = 'glasscrm:outreach:upload-hidden'
 export const SYNC_ERROR = 'glasscrm:outreach-sync-error'
+/** SYNC_ERROR detail for a write the database refused because the user may only view this client. */
+export const SYNC_READ_ONLY = 'read-only'
 
 interface Snapshot {
   rev: number
@@ -113,7 +115,9 @@ channel?.addEventListener('message', (e: MessageEvent<Snapshot>) => {
 })
 
 function syncFailed(err: unknown) {
-  const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err)
+  const code = err && typeof err === 'object' && 'code' in err ? (err as { code: unknown }).code : null
+  const msg =
+    code === '42501' ? SYNC_READ_ONLY : err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err)
   window.dispatchEvent(new CustomEvent(SYNC_ERROR, { detail: msg }))
   void reloadRemote()
 }

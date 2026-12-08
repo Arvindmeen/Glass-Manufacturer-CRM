@@ -31,7 +31,7 @@ export function LeadTimeline({ leadId, title, onClose }: { leadId: string; title
       {data && data !== 'loading' && data.count === 0 && <div className="empty">{t('out.lead.noHistory')}</div>}
       {data && data !== 'loading' && data.count > 0 && (
         <div className="stack" style={{ gap: 12 }}>
-          <div className="muted small">{data.count === 1 ? t('out.lead.historyCountOne') : t('out.lead.historyCount', { n: data.count })}</div>
+          <div className="muted small">{t('out.lead.historyCount', { n: data.count })}</div>
           <ol className="timeline">
             {data.entries.map((e, i) => (
               <li key={i} className={EVENT_TONE[e.type] ?? ''}>

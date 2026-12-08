@@ -8,7 +8,9 @@ const dicts: Record<Lang, Record<TKey, string>> = { en, de }
 export type T = (key: TKey, vars?: Record<string, string | number>) => string
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>) {
-  let s = dicts[lang][key] ?? en[key] ?? key
+  // singular text ("1 lead") when the count is 1 and a `<key>_one` variant exists
+  const one = vars?.n === 1 ? (`${key}_one` as TKey) : null
+  let s = (one && (dicts[lang][one] ?? en[one])) || dicts[lang][key] || en[key] || key
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v))
   return s
 }

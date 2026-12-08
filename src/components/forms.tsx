@@ -18,6 +18,10 @@ import { DatePicker, RemovableChip, Select } from './Dropdown'
 import { companyOptions, personOptions } from './options'
 import { Field, Sheet, useClosing } from './ui'
 
+// browser-checked on save: 4–5 digit postcode (CH/DE/AT), web address like www.firma.ch or https://…
+const ZIP_PATTERN = String.raw`\d{4,5}`
+const WEBSITE_PATTERN = String.raw`(https?://)?([A-Za-z0-9](-?[A-Za-z0-9])*\.)+[A-Za-z]{2,}(:\d+)?(/\S*)?`
+
 function useDraft<T>(initial: T) {
   const [draft, setDraft] = useState(initial)
   const set = <K extends keyof T>(k: K) => (e: { target: { value: string } }) =>
@@ -103,7 +107,7 @@ export function CompanyForm({
         </Field>
         <div className="row zip">
           <Field label={t('field.zip')}>
-            <input className="input" value={d.zip} onChange={set('zip')} inputMode="numeric" />
+            <input className="input" value={d.zip} onChange={set('zip')} inputMode="numeric" pattern={ZIP_PATTERN} title={t('field.zipHint')} />
           </Field>
           <Field label={t('field.city')}>
             <input className="input" value={d.city} onChange={set('city')} />
@@ -118,7 +122,7 @@ export function CompanyForm({
           </Field>
         </div>
         <Field label={t('field.website')}>
-          <input className="input" value={d.website} onChange={set('website')} />
+          <input className="input" value={d.website} onChange={set('website')} inputMode="url" pattern={WEBSITE_PATTERN} title={t('field.websiteHint')} />
         </Field>
         <Field label={t('common.notes')}>
           <textarea className="textarea" value={d.notes} onChange={set('notes')} />

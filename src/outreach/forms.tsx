@@ -136,6 +136,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
         </Field>
         <Field label={t('out.f.website')}>
           <input className="input" value={d.website} onChange={(e) => set('website', e.target.value)} inputMode="url" />
+          <Err p={shown} k="website" />
         </Field>
 
         <h3 className="form-heading">{t('out.section.rules')}</h3>

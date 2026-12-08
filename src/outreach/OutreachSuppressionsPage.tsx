@@ -5,7 +5,7 @@ import { useLocale, useT } from '../i18n'
 import { formatDate, matches } from '../lib/format'
 import { PageHead, SearchInput, Sheet, toast, useSearchQuery } from '../components/ui'
 import { addSuppressions, removeSuppression, useOutreach } from './store'
-import { EMAIL_RE } from './validate'
+import { EMAIL_RE, parseEmailList } from './validate'
 
 /** /outreach/clients/:id/suppressions: addresses this client never emails again. */
 export function OutreachSuppressionsPage() {
@@ -81,7 +81,7 @@ export function OutreachSuppressionsPage() {
 function AddSheet({ clientId, onClose }: { clientId: string; onClose: () => void }) {
   const t = useT()
   const [text, setText] = useState('')
-  const emails = text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean)
+  const emails = parseEmailList(text)
   const valid = emails.filter((e) => EMAIL_RE.test(e))
   const invalid = emails.length - valid.length
   return (

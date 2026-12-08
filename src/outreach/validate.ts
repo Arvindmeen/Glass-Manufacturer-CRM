@@ -1,7 +1,7 @@
 import type { OutreachClient, SendingDomain } from './types'
 
 /** Field-level problems; keys are field names, values are i18n keys. */
-export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.timezone' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
+export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.timezone' | 'out.err.website' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i
 export const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
@@ -46,6 +46,8 @@ export function isValidTimeZone(tz: string) {
   }
 }
 
+export const WEBSITE_RE = /^(https?:\/\/)?([a-z0-9](-?[a-z0-9])*\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i
+
 export function validateClient(c: OutreachClient, others: OutreachClient[]): Problems {
   const p: Problems = {}
   if (!c.name.trim()) p.name = 'out.err.required'
@@ -53,6 +55,8 @@ export function validateClient(c: OutreachClient, others: OutreachClient[]): Pro
   else if (others.some((o) => o.id !== c.id && o.slug === c.slug)) p.slug = 'out.err.slugTaken'
   if (!TIME_RE.test(c.sendStart) || !TIME_RE.test(c.sendEnd) || c.sendStart >= c.sendEnd) p.sendWindow = 'out.err.time'
   if (!isValidTimeZone(c.timezone)) p.timezone = 'out.err.timezone'
+  // shown as a link in every email footer: must be a real address (www.firma.ch or https://…)
+  if (c.website.trim() && !WEBSITE_RE.test(c.website.trim())) p.website = 'out.err.website'
   if (c.sendDays.length === 0) p.sendDays = 'out.err.days'
   if (!(c.spacingMinSec >= 0) || !(c.spacingMaxSec >= c.spacingMinSec)) p.spacing = 'out.err.spacing'
   if (c.maxPerRecipientDomainPerDay !== null && !(c.maxPerRecipientDomainPerDay >= 1)) p.maxPerRecipientDomainPerDay = 'out.err.limit'
@@ -83,3 +87,12 @@ export function validateDomain(d: SendingDomain, others: SendingDomain[]): Probl
 
 /** Resend keys start with "re_". */
 export const RESEND_KEY_RE = /^re_[A-Za-z0-9_]{16,}$/
+
+/**
+ * Addresses in pasted text: anything with an @ counts; names, quotes, <…> and mailto: around it are dropped
+ * (pasted from a mail program: "Hans Muster" <hans@firma.ch>), lower-cased, duplicates once.
+ */
+export function parseEmailList(text: string): string[] {
+  const found = text.match(/[^\s,;<>"'()]*@[^\s,;<>"'()]*/g) ?? []
+  return [...new Set(found.map((e) => e.replace(/^mailto:/i, '').toLowerCase()))]
+}

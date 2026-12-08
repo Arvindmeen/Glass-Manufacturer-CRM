@@ -6,7 +6,9 @@ import type { Lead } from './types'
 import { applyImport, blankLead, deleteLeads, findLeadByEmail, getOutreach, isRemoteMode, saveLead } from './store'
 import { LeadTimeline } from './LeadTimeline'
 import { customKey, ImportFormatError, normalizeUid, normalizeWebsite, parseLeadFile, planImport, type DuplicateMode, type ImportPlan, type RawRow } from './leadImport'
-import { EMAIL_RE } from './validate'
+import { EMAIL_RE, WEBSITE_RE } from './validate'
+
+const UID_RE = /^CHE-\d{3}\.\d{3}\.\d{3}$/
 
 /* ---------- single lead ---------- */
 
@@ -24,7 +26,10 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
   const email = d.email.trim().toLowerCase()
   const emailErr: TKey | null = email && !EMAIL_RE.test(email) ? 'out.err.email' : email && findLeadByEmail(clientId, email, d.id) ? 'out.lead.dupEmail' : null
   const nameErr = !d.companyName.trim()
-  const ok = !nameErr && !emailErr
+  // manual entry: a UID must be a full Swiss UID, a website a real address (the import stays lenient)
+  const uidErr = d.uid.trim() !== '' && !UID_RE.test(normalizeUid(d.uid))
+  const webErr = d.website.trim() !== '' && !WEBSITE_RE.test(d.website.trim())
+  const ok = !nameErr && !emailErr && !uidErr && !webErr
 
   return (
     <>
@@ -114,10 +119,12 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
           </Field>
           <Field label={t('out.lead.uid')}>
             <input className="input" value={d.uid} onChange={set('uid')} placeholder="CHE-123.456.789" />
+            {uidErr && <span className="error">{t('out.err.uid')}</span>}
           </Field>
         </div>
         <Field label={t('out.lead.website')}>
           <input className="input" value={d.website} onChange={set('website')} inputMode="url" />
+          {webErr && <span className="error">{t('out.err.website')}</span>}
         </Field>
         <Field label={t('out.lead.purpose')}>
           <textarea className="textarea" rows={2} value={d.purpose} onChange={set('purpose')} />

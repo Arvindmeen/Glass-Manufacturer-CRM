@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   BookOpen,
@@ -19,7 +19,9 @@ import { useSettings } from '../store/settings'
 import { translateUserData } from '../lib/translateData'
 import { Sheet, toast, Toaster, useClosing } from './ui'
 import { ChatSheet, onOpenChat } from './AskChat'
-import { VoiceCommand } from './VoiceCommand'
+
+// Voice commands (speech + interpreter) load only when the microphone button is used.
+const VoiceCommand = lazy(() => import('./VoiceCommand').then((m) => ({ default: m.VoiceCommand })))
 
 type NavItem = { to: string; label: TKey; icon: ReactNode }
 
@@ -92,7 +94,10 @@ export function Layout() {
       </nav>
 
       <main className="main">
-        <Outlet />
+        {/* Screens load on demand: the navigation stays while a screen's code arrives. */}
+        <Suspense fallback={<div className="empty" />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <nav className="bottom-nav">
@@ -120,7 +125,11 @@ export function Layout() {
 
       {moreOpen && <MoreSheet badge={badge} onClose={() => setMoreOpen(false)} />}
 
-      {voiceOpen && <VoiceCommand onClose={() => setVoiceOpen(false)} />}
+      {voiceOpen && (
+        <Suspense fallback={null}>
+          <VoiceCommand onClose={() => setVoiceOpen(false)} />
+        </Suspense>
+      )}
       {chatOpen && <ChatSheet onClose={() => setChatOpen(false)} />}
       <Toaster />
     </div>

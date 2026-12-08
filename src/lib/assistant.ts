@@ -1,7 +1,7 @@
 import { chat, type ChatMessage } from './openai'
 import { normalize, todayISO } from './format'
 import { fullName, getDB } from '../store/db'
-import { distance } from './interpret'
+import { distance } from './distance'
 import type { DB } from '../types'
 
 const STOP = new Set(
