@@ -1,34 +1,47 @@
-import { lazy, Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { CompaniesPage } from './pages/CompaniesPage'
+import { lazyPage, preloadWhenIdle } from './lib/lazyPage'
 
 // The start page (companies) is in the main bundle; every other screen loads on demand in its own chunk.
-const CompanyPage = lazy(() => import('./pages/CompanyPage').then((m) => ({ default: m.CompanyPage })))
-const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })))
-const PersonPage = lazy(() => import('./pages/PersonPage').then((m) => ({ default: m.PersonPage })))
-const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })))
-const KnowledgePage = lazy(() => import('./pages/KnowledgePage').then((m) => ({ default: m.KnowledgePage })))
-const InboxPage = lazy(() => import('./pages/InboxPage').then((m) => ({ default: m.InboxPage })))
-const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })))
-const SimapPage = lazy(() => import('./pages/SimapPage').then((m) => ({ default: m.SimapPage })))
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const CompanyPage = lazyPage(() => import('./pages/CompanyPage'), 'CompanyPage')
+const PeoplePage = lazyPage(() => import('./pages/PeoplePage'), 'PeoplePage')
+const PersonPage = lazyPage(() => import('./pages/PersonPage'), 'PersonPage')
+const TasksPage = lazyPage(() => import('./pages/TasksPage'), 'TasksPage')
+const KnowledgePage = lazyPage(() => import('./pages/KnowledgePage'), 'KnowledgePage')
+const InboxPage = lazyPage(() => import('./pages/InboxPage'), 'InboxPage')
+const LeadsPage = lazyPage(() => import('./pages/LeadsPage'), 'LeadsPage')
+const SimapPage = lazyPage(() => import('./pages/SimapPage'), 'SimapPage')
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage')
 
 // Outreach screens load on demand (own chunks): the CRM starts faster.
-const OutreachPage = lazy(() => import('./outreach/OutreachPage').then((m) => ({ default: m.OutreachPage })))
-const OutreachClientPage = lazy(() => import('./outreach/OutreachClientPage').then((m) => ({ default: m.OutreachClientPage })))
-const OutreachLeadsPage = lazy(() => import('./outreach/OutreachLeadsPage').then((m) => ({ default: m.OutreachLeadsPage })))
-const OutreachProductsPage = lazy(() => import('./outreach/OutreachProductsPage').then((m) => ({ default: m.OutreachProductsPage })))
-const OutreachTemplatesPage = lazy(() => import('./outreach/OutreachTemplatesPage').then((m) => ({ default: m.OutreachTemplatesPage })))
-const OutreachTemplateEditor = lazy(() => import('./outreach/OutreachTemplateEditor').then((m) => ({ default: m.OutreachTemplateEditor })))
-const OutreachShell = lazy(() => import('./outreach/OutreachShell').then((m) => ({ default: m.OutreachShell })))
-const UnsubscribePage = lazy(() => import('./outreach/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })))
-const OutreachCampaignsPage = lazy(() => import('./outreach/OutreachCampaignsPage').then((m) => ({ default: m.OutreachCampaignsPage })))
-const OutreachCampaignPage = lazy(() => import('./outreach/OutreachCampaignPage').then((m) => ({ default: m.OutreachCampaignPage })))
-const OutreachSuppressionsPage = lazy(() => import('./outreach/OutreachSuppressionsPage').then((m) => ({ default: m.OutreachSuppressionsPage })))
-const OutreachDashboardPage = lazy(() => import('./outreach/OutreachDashboardPage').then((m) => ({ default: m.OutreachDashboardPage })))
+const OutreachPage = lazyPage(() => import('./outreach/OutreachPage'), 'OutreachPage')
+const OutreachClientPage = lazyPage(() => import('./outreach/OutreachClientPage'), 'OutreachClientPage')
+const OutreachLeadsPage = lazyPage(() => import('./outreach/OutreachLeadsPage'), 'OutreachLeadsPage')
+const OutreachProductsPage = lazyPage(() => import('./outreach/OutreachProductsPage'), 'OutreachProductsPage')
+const OutreachTemplatesPage = lazyPage(() => import('./outreach/OutreachTemplatesPage'), 'OutreachTemplatesPage')
+const OutreachTemplateEditor = lazyPage(() => import('./outreach/OutreachTemplateEditor'), 'OutreachTemplateEditor')
+const OutreachShell = lazyPage(() => import('./outreach/OutreachShell'), 'OutreachShell')
+const UnsubscribePage = lazyPage(() => import('./outreach/UnsubscribePage'), 'UnsubscribePage')
+const OutreachCampaignsPage = lazyPage(() => import('./outreach/OutreachCampaignsPage'), 'OutreachCampaignsPage')
+const OutreachCampaignPage = lazyPage(() => import('./outreach/OutreachCampaignPage'), 'OutreachCampaignPage')
+const OutreachSuppressionsPage = lazyPage(() => import('./outreach/OutreachSuppressionsPage'), 'OutreachSuppressionsPage')
+const OutreachDashboardPage = lazyPage(() => import('./outreach/OutreachDashboardPage'), 'OutreachDashboardPage')
+
+// After the first screen is up, fetch the other screens' code in the background:
+// opening them later (or going back to them) then shows them without a blank moment.
+const crmPages = [CompanyPage, PeoplePage, PersonPage, TasksPage, KnowledgePage, InboxPage, LeadsPage, SettingsPage, SimapPage]
+const outreachPages = [
+  OutreachShell, OutreachPage, OutreachClientPage, OutreachLeadsPage, OutreachProductsPage, OutreachTemplatesPage,
+  OutreachTemplateEditor, OutreachCampaignsPage, OutreachCampaignPage, OutreachSuppressionsPage, OutreachDashboardPage,
+]
 
 export default function App() {
+  useEffect(() => {
+    // recipients opening an unsubscribe link need nothing else
+    if (!location.pathname.startsWith('/u/')) preloadWhenIdle([...crmPages, ...outreachPages])
+  }, [])
   return (
     <Suspense fallback={<div className="empty" />}>
     <Routes>

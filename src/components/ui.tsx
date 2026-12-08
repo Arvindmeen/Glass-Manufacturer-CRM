@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Search, X } from 'lucide-react'
 import { haptic } from '../lib/haptic'
+import { parentPath } from '../lib/parentPath'
 import { useT } from '../i18n'
 
 /**
@@ -20,11 +21,19 @@ export function PageHead({
   fabs?: ReactNode
 }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const t = useT()
+  // Back to the previous screen; with nothing earlier in this tab (link opened directly, page refreshed)
+  // "back" would leave the app or do nothing, so go one screen up instead.
+  const goBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) navigate(-1)
+    else navigate(parentPath(pathname), { replace: true })
+  }
   return (
     <div className="page-head">
       {back && (
-        <button className="btn ghost icon back" onClick={() => navigate(-1)} aria-label={t('common.back')}>
+        <button className="btn ghost icon back" onClick={goBack} aria-label={t('common.back')}>
           <ChevronLeft size={22} />
         </button>
       )}

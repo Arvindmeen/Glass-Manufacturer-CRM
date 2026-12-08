@@ -183,6 +183,12 @@ export function clearRemoteCache() {
  */
 let remoteUser = ''
 export async function enterRemote(userId = '') {
+  // Back in Outreach after another CRM screen: the data is still in memory, so keep showing it
+  // and refresh only when it is older than 30 s (instead of downloading everything again each time).
+  if (status.mode === 'remote' && status.state === 'ready' && remoteUser === userId) {
+    reloadRemoteIfStale(30_000)
+    return
+  }
   remoteUser = userId
   cacheKey = userId ? CACHE_PREFIX + userId : ''
   const cached = cacheKey ? readCache(cacheKey) : null
