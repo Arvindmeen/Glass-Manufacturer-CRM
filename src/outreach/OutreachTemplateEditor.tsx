@@ -210,7 +210,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
 
           <div className="card" style={{ padding: 12, display: 'grid', gap: 6 }}>
             {check.unknown.length > 0 && (
-              <Issue tone="danger">{t('out.tpl.unknown', { list: check.unknown.map((p) => `{{${p}}}`).join(', ') })}</Issue>
+              <Issue tone="danger">{t('out.tpl.unknown', { list: check.unknown.map((p) => (p.includes('{') || p.includes('}') ? p : `{{${p}}}`)).join(', ') })}</Issue>
             )}
             {check.emptySubject && <Issue tone="warn">{t('out.tpl.emptySubject')}</Issue>}
             {check.emptyBody && <Issue tone="warn">{t('out.tpl.emptyBody')}</Issue>}

@@ -50,6 +50,15 @@ describe('renderTemplate', () => {
     expect(renderTemplate({ subject: '{{company.nmae}}', body: '' }, ctx()).unknown).toEqual(['company.nmae'])
   })
 
+  it('reports malformed placeholders that would be sent literally', () => {
+    const body = 'Hallo {{contact-name}}, {{company.name}, {{company name}} {{contact.name|Team}}'
+    const r = renderTemplate({ subject: '', body }, ctx())
+    expect(r.unknown).toEqual(['{{contact-name}}', '{{company.name}', '{{company name}}'])
+    expect(checkTemplate({ subject: '', body }).unknown).toEqual(['{{contact-name}}', '{{company.name}', '{{company name}}'])
+    // braces inside lead values are text, not template errors
+    expect(renderTemplate({ subject: '', body: '{{company.name}}' }, ctx({ companyName: '{{x}} AG' })).unknown).toEqual([])
+  })
+
   it('escapes HTML and never turns lead data into links', () => {
     const r = renderTemplate({ subject: '', body: 'Hi {{company.name}}' }, ctx({ companyName: '<b>Evil</b> [click](https://evil.example)' }))
     expect(r.html).toBe('<p>Hi &lt;b&gt;Evil&lt;/b&gt; [click](<a href="https://evil.example">https://evil.example</a>)</p>')

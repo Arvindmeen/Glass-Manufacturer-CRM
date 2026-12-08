@@ -23,6 +23,15 @@ export interface Placeholder {
 
 const PH_RE = /\{\{\s*([a-zA-Z0-9_.]+)\s*(?:\|([^}]*))?\}\}/g
 
+/**
+ * Leftover braces after the valid placeholders are taken out of the template text: {{contact-name}},
+ * {{company.name}, {{company name}} … They would be sent literally, so they count as unknown
+ * (returned as written, braces included). Only template text is checked, never lead values.
+ */
+export function brokenPlaceholders(text: string): string[] {
+  return [...text.replace(PH_RE, '').matchAll(/\{\{[^{}\n]{0,60}\}{0,2}|\}\}/g)].map((m) => m[0].trim())
+}
+
 export function parsePlaceholders(text: string): Placeholder[] {
   return [...text.matchAll(PH_RE)].map((m) => ({ raw: m[0], path: m[1], fallback: m[2] === undefined ? null : m[2].trim() }))
 }
@@ -243,7 +252,7 @@ function toText(body: string) {
 
 export function renderTemplate(tpl: { subject: string; body: string }, ctx: Context): Rendered {
   const missing = new Set<string>()
-  const unknown = new Set<string>()
+  const unknown = new Set<string>([...brokenPlaceholders(tpl.subject), ...brokenPlaceholders(tpl.body)])
   const subjectRaw = substitute(tpl.subject, ctx, missing, unknown)
   const bodyRaw = substitute(tpl.body, ctx, missing, unknown)
   const links: Rendered['links'] = []
@@ -273,7 +282,7 @@ export interface TemplateCheck {
 export function checkTemplate(tpl: { subject: string; body: string }): TemplateCheck {
   const all = [...parsePlaceholders(tpl.subject), ...parsePlaceholders(tpl.body)]
   return {
-    unknown: [...new Set(all.filter((p) => !isKnownPath(p.path)).map((p) => p.path))],
+    unknown: [...new Set([...all.filter((p) => !isKnownPath(p.path)).map((p) => p.path), ...brokenPlaceholders(tpl.subject), ...brokenPlaceholders(tpl.body)])],
     required: [...new Set(all.filter((p) => p.fallback === null && isKnownPath(p.path)).map((p) => p.path))],
     emptySubject: !tpl.subject.trim(),
     emptyBody: !tpl.body.trim(),
