@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, FlaskConical, Pause, Play, RefreshCw, Square } from 'lucide-react'
+import { AlertTriangle, Ban, CheckCircle2, FlaskConical, Pause, Play, RefreshCw, Square } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { formatDate } from '../lib/format'
 import { Field, PageHead, Section, toast } from '../components/ui'
@@ -14,6 +14,7 @@ import { campaignCounts, fmtDateTime, pauseText, skipText, statusTone } from './
 import { loadCampaignMessages, type MessageRow } from './backend/logs'
 import { MessageLog } from './MessageLog'
 import { Stat } from './Stat'
+import { BlockSheet, CampaignBlocks } from './Blocking'
 import { useNow } from './useNow'
 
 const VARIANT = (i: number) => String.fromCharCode(65 + i) // A, B, C …
@@ -51,6 +52,7 @@ function usePlan(client: OutreachClient, c: Campaign, templates: Template[], dom
     const domain = domains.find((d) => c.domainIds.includes(d.id)) ?? null
     const tpl = new Map(templates.map((x) => [x.id, x]))
     const suppressed = new Set(db.suppressions.filter((s) => s.clientId === client.id).map((s) => s.email))
+    const blocked = new Set(db.campaignBlocks.filter((b) => b.campaignId === c.id).map((b) => b.entry))
     const contacted = new Set(
       db.recipients.filter((r) => r.clientId === client.id && r.campaignId !== c.id && (r.status === 'sent' || r.status === 'sending')).map((r) => r.email),
     )
@@ -60,7 +62,7 @@ function usePlan(client: OutreachClient, c: Campaign, templates: Template[], dom
       const product = products.find((p) => p.id === x.productId) ?? null
       return renderTemplate(x, buildContext({ lead, product, client, domain })).missing
     }
-    const plan = planRecipients({ leads, templateIds: c.templateIds.filter((t) => tpl.has(t)), suppressed, contacted, allowRepeat: client.allowRepeatContact, missingFor })
+    const plan = planRecipients({ leads, templateIds: c.templateIds.filter((t) => tpl.has(t)), suppressed, blocked, contacted, allowRepeat: client.allowRepeatContact, missingFor })
     return { leads, plan }
   }, [db, client, c.leadFilter, c.templateIds, c.domainIds, c.id, templates, domains])
 }
@@ -257,6 +259,8 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
               <span className="muted small">{t('out.camp.dryRunHint')}</span>
             </span>
           </label>
+
+          <CampaignBlocks campaign={d} saved={!!saved && db.campaigns.some((x) => x.id === d.id)} />
         </div>
 
         <div className="tpl-preview">
@@ -346,6 +350,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
   const remote = useStoreStatus().mode === 'remote'
   const [messages, setMessages] = useState<Map<string, MessageRow>>(new Map())
   const [logFor, setLogFor] = useState<Recipient | null>(null)
+  const [blockFor, setBlockFor] = useState<string | null>(null)
 
   // Live view: reload every minute while the queue works on it (delivery states every minute too).
   useEffect(() => {
@@ -478,6 +483,8 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
         </div>
       </Section>
 
+      <CampaignBlocks campaign={c} saved />
+
       <Section title={t('out.camp.recipients')}>
         <div className="chips" style={{ marginBottom: 8 }}>
           {FILTERS.map((f) => {
@@ -515,6 +522,19 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
                   return <span className={`chip ${m.status === 'delivered' ? 'ok' : 'danger'}`}>{t(`out.ev.${m.status as 'delivered' | 'bounced' | 'complained'}`)}</span>
                 })()}
                 <span className={`chip ${r.status === 'sent' || r.status === 'simulated' ? 'ok' : r.status === 'failed' ? 'danger' : r.status === 'skipped' ? 'warn' : ''}`}>{t(`out.rstatus.${r.status}`)}</span>
+                <button
+                  type="button"
+                  className="btn small ghost icon"
+                  aria-label={t('out.blk.sheetTitle', { email: r.email })}
+                  title={t('out.blk.sheetTitle', { email: r.email })}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setBlockFor(r.email)
+                  }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <Ban size={16} />
+                </button>
               </div>
             )
           })}
@@ -522,6 +542,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
         </div>
       </Section>
       {logFor?.messageId && <MessageLog messageId={logFor.messageId} title={logFor.email} onClose={() => setLogFor(null)} />}
+      {blockFor && <BlockSheet clientId={client.id} campaign={c} email={blockFor} onClose={() => setBlockFor(null)} />}
     </>
   )
 }

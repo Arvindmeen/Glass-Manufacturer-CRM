@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Campaign, CampaignStatus, Lead, OID, OutreachClient, OutreachDB, Product, Recipient, SecretStatus, SendingDomain, Suppression, Template } from './types'
+import type { Campaign, CampaignBlock, CampaignStatus, Lead, OID, OutreachClient, OutreachDB, Product, Recipient, SecretStatus, SendingDomain, Suppression, Template } from './types'
 import { emptyFilter, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
@@ -40,7 +40,7 @@ function uid() {
   return crypto.randomUUID()
 }
 
-const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [], products: [], templates: [], campaigns: [], recipients: [], suppressions: [] })
+const empty = (): OutreachDB => ({ clients: [], domains: [], secrets: [], leads: [], products: [], templates: [], campaigns: [], recipients: [], suppressions: [], campaignBlocks: [] })
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
@@ -64,6 +64,7 @@ function sanitize(raw: Partial<OutreachDB> | null | undefined): OutreachDB {
       .map((c) => ({ ...c, templateIds: arr<string>(c.templateIds), domainIds: arr<string>(c.domainIds), leadFilter: { ...emptyFilter(), ...(c.leadFilter ?? {}) }, pauseReason: c.pauseReason ?? '' })),
     recipients: arr<Recipient>(raw.recipients).filter((r) => r && typeof r.id === 'string' && typeof r.campaignId === 'string'),
     suppressions: arr<Suppression>(raw.suppressions).filter((s) => s && typeof s.email === 'string' && typeof s.clientId === 'string'),
+    campaignBlocks: arr<CampaignBlock>(raw.campaignBlocks).filter((b) => b && typeof b.entry === 'string' && typeof b.campaignId === 'string'),
   }
 }
 
@@ -355,6 +356,7 @@ export function deleteClient(id: OID) {
       campaigns: db.campaigns.filter((c) => c.clientId !== id),
       recipients: db.recipients.filter((r) => r.clientId !== id),
       suppressions: db.suppressions.filter((s) => s.clientId !== id),
+      campaignBlocks: db.campaignBlocks.filter((b) => b.clientId !== id),
     },
     [{ kind: 'delete', entity: 'clients', ids: [id] }],
   )
@@ -468,14 +470,17 @@ export async function setWebhookSecret(clientId: OID, secret: string | null) {
 
 /* ---------- suppression list ---------- */
 
-/** Adds addresses by hand (reason "manual"); existing entries keep their reason. Returns how many were new. */
-export function addSuppressions(clientId: OID, emails: string[]) {
+/**
+ * Adds addresses or whole domains (`@firma.ch`) by hand (reason "manual"); existing entries keep their reason.
+ * Returns how many were new.
+ */
+export function addSuppressions(clientId: OID, emails: string[], note = '') {
   const db = snap.db
   const have = new Set(db.suppressions.filter((s) => s.clientId === clientId).map((s) => s.email))
   const t = now()
   const fresh: Suppression[] = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))]
     .filter((e) => !have.has(e))
-    .map((email) => ({ clientId, email, reason: 'manual', createdAt: t }))
+    .map((email) => ({ clientId, email, reason: 'manual', note, createdAt: t }))
   if (fresh.length) commit({ ...db, suppressions: [...db.suppressions, ...fresh] }, [{ kind: 'upsert', entity: 'suppressions', rows: fresh }])
   return fresh.length
 }
@@ -485,6 +490,28 @@ export function removeSuppression(clientId: OID, email: string) {
   commit(
     { ...db, suppressions: db.suppressions.filter((s) => !(s.clientId === clientId && s.email === email)) },
     [{ kind: 'deleteMatch', entity: 'suppressions', match: { client_id: clientId, email } }],
+  )
+}
+
+/* ---------- campaign block list ---------- */
+
+/** Blocks addresses or whole domains (`@firma.ch`) for one campaign only. Returns how many were new. */
+export function addCampaignBlocks(campaign: Pick<Campaign, 'id' | 'clientId'>, entries: string[], note = '') {
+  const db = snap.db
+  const have = new Set(db.campaignBlocks.filter((b) => b.campaignId === campaign.id).map((b) => b.entry))
+  const t = now()
+  const fresh: CampaignBlock[] = [...new Set(entries.map((e) => e.trim().toLowerCase()).filter(Boolean))]
+    .filter((e) => !have.has(e))
+    .map((entry) => ({ campaignId: campaign.id, clientId: campaign.clientId, entry, note, createdAt: t }))
+  if (fresh.length) commit({ ...db, campaignBlocks: [...db.campaignBlocks, ...fresh] }, [{ kind: 'upsert', entity: 'campaignBlocks', rows: fresh }])
+  return fresh.length
+}
+
+export function removeCampaignBlock(campaignId: OID, entry: string) {
+  const db = snap.db
+  commit(
+    { ...db, campaignBlocks: db.campaignBlocks.filter((b) => !(b.campaignId === campaignId && b.entry === entry)) },
+    [{ kind: 'deleteMatch', entity: 'campaignBlocks', match: { campaign_id: campaignId, entry } }],
   )
 }
 
@@ -629,7 +656,12 @@ export function saveCampaign(c: Campaign): Campaign {
 export function deleteCampaign(id: OID) {
   const db = snap.db
   commit(
-    { ...db, campaigns: db.campaigns.filter((c) => c.id !== id), recipients: db.recipients.filter((r) => r.campaignId !== id) },
+    {
+      ...db,
+      campaigns: db.campaigns.filter((c) => c.id !== id),
+      recipients: db.recipients.filter((r) => r.campaignId !== id),
+      campaignBlocks: db.campaignBlocks.filter((b) => b.campaignId !== id),
+    },
     [{ kind: 'delete', entity: 'campaigns', ids: [id] }],
   )
 }

@@ -11,7 +11,7 @@ import { composeEmail, footerProblems } from '../_shared/outreach/compose.ts'
 import { ResendProvider } from '../_shared/outreach/resend.ts'
 import { clickToken, unsubscribeToken } from '../_shared/outreach/tokens.ts'
 import { replyAddress } from '../_shared/outreach/replies.ts'
-import { dayStartUtc, inSendWindow, spacingMs } from '../_shared/outreach/queue.ts'
+import { blockKeys, dayStartUtc, inSendWindow, spacingMs } from '../_shared/outreach/queue.ts'
 import type { Campaign, OutreachClient, Product, SendingDomain, Template } from '../_shared/outreach/types.ts'
 
 const BUDGET_MS = 45_000
@@ -155,8 +155,12 @@ async function processRecipient(ctx: Ctx, r: Rec, c: Campaign, client: OutreachC
   const lead = leadFromRow(leadRow)
   const email = r.email
 
-  const { data: sup } = await admin.from('suppressions').select('email').eq('client_id', client.id).eq('email', email).maybeSingle()
-  if (sup) return skip(admin, r, 'suppressed')
+  // suppression list (all campaigns) and this campaign's block list: the address or its whole domain
+  const keys = blockKeys(email)
+  const { data: sup } = await admin.from('suppressions').select('email').eq('client_id', client.id).in('email', keys).limit(1)
+  if (sup?.length) return skip(admin, r, 'suppressed')
+  const { data: blocked } = await admin.from('campaign_blocks').select('entry').eq('campaign_id', c.id).in('entry', keys).limit(1)
+  if (blocked?.length) return skip(admin, r, 'blocked')
 
   if (!client.allowRepeatContact) {
     let q = admin.from('messages').select('id', { count: 'exact', head: true })

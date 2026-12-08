@@ -11,7 +11,7 @@ export function campaignCounts(rs: Recipient[]) {
 
 export const statusTone = (s: CampaignStatus) => (s === 'running' ? 'primary' : s === 'paused' ? 'warn' : s === 'completed' ? 'ok' : '')
 
-const REASONS = ['no_email', 'duplicate', 'suppressed', 'already_contacted', 'missing', 'unknown', 'lead_deleted', 'template_deleted', 'replied'] as const
+const REASONS = ['no_email', 'duplicate', 'suppressed', 'blocked', 'already_contacted', 'missing', 'unknown', 'lead_deleted', 'template_deleted', 'replied'] as const
 
 /** "missing:company.name,contact.name" → readable text. */
 export function skipText(t: (k: TKey, v?: Record<string, string | number>) => string, reason: string) {

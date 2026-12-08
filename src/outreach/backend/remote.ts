@@ -3,10 +3,10 @@
  * applies write operations and loads everything the signed-in user may see (RLS filters).
  */
 import type { OutreachDB, SecretStatus } from '../types'
-import { campaignFromRow, clientFromRow, domainFromRow, leadFromRow, productFromRow, recipientFromRow, suppressionFromRow, templateFromRow, toRow } from '../../../supabase/functions/_shared/outreach/rows.ts'
+import { campaignBlockFromRow, campaignFromRow, clientFromRow, domainFromRow, leadFromRow, productFromRow, recipientFromRow, suppressionFromRow, templateFromRow, toRow } from '../../../supabase/functions/_shared/outreach/rows.ts'
 import { getSupabase } from './supabase'
 
-export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates' | 'campaigns' | 'recipients' | 'suppressions'
+export type Entity = 'clients' | 'domains' | 'leads' | 'products' | 'templates' | 'campaigns' | 'recipients' | 'suppressions' | 'campaignBlocks'
 
 export const TABLE: Record<Entity, string> = {
   clients: 'clients',
@@ -17,6 +17,7 @@ export const TABLE: Record<Entity, string> = {
   campaigns: 'campaigns',
   recipients: 'campaign_recipients',
   suppressions: 'suppressions',
+  campaignBlocks: 'campaign_blocks',
 }
 
 /** A write produced by a store mutation. Applied in order. */
@@ -156,7 +157,7 @@ export async function loadRemote(): Promise<OutreachDB> {
     )
     return out
   })
-  const [clients, domains, leads, products, templates, campaigns, recipients, suppressions, secrets] = await Promise.all([
+  const [clients, domains, leads, products, templates, campaigns, recipients, suppressions, campaignBlocks, secrets] = await Promise.all([
     clientsP,
     selectAll(TABLE.domains),
     selectAll(TABLE.leads),
@@ -165,6 +166,7 @@ export async function loadRemote(): Promise<OutreachDB> {
     optional(selectAll(TABLE.campaigns)),
     optional(selectAll(TABLE.recipients, ['campaign_id', 'position'])),
     optional(selectAll('suppressions', ['created_at', 'email'])),
+    optional(selectAll(TABLE.campaignBlocks, ['created_at', 'entry'])),
     secretsP,
   ])
   return {
@@ -176,6 +178,7 @@ export async function loadRemote(): Promise<OutreachDB> {
     campaigns: campaigns.map(campaignFromRow),
     recipients: recipients.map(recipientFromRow),
     suppressions: suppressions.map(suppressionFromRow),
+    campaignBlocks: campaignBlocks.map(campaignBlockFromRow),
     secrets,
   }
 }

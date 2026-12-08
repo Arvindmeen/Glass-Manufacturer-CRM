@@ -114,6 +114,7 @@ export interface StatsData {
 
 export interface ReplyRow {
   id: string
+  clientId: string
   messageId: string | null
   campaignId: string | null
   leadId: string | null
@@ -130,6 +131,7 @@ export interface ReplyRow {
 
 const toReply = (r: Record<string, unknown>): ReplyRow => ({
   id: String(r.id),
+  clientId: String(r.client_id ?? ''),
   messageId: (r.message_id as string | null) ?? null,
   campaignId: (r.campaign_id as string | null) ?? null,
   leadId: (r.lead_id as string | null) ?? null,

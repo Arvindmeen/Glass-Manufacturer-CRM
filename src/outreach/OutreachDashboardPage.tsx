@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, FlaskConical, RefreshCw } from 'lucide-react'
+import { Ban, ChevronRight, FlaskConical, RefreshCw } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { formatDate } from '../lib/format'
 import { Field, PageHead, Section } from '../components/ui'
@@ -8,7 +8,9 @@ import { DatePicker, Select } from '../components/Dropdown'
 import { reloadRemote, useOutreach, useStoreStatus } from './store'
 import { estimateFinish } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { campaignCounts, fmtDateTime, statusTone } from './campaignUtil'
-import { loadStats, type StatsData } from './backend/logs'
+import { loadStats, type ReplyRow, type StatsData } from './backend/logs'
+import { BlockSheet } from './Blocking'
+import { isBlocked } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { byVariant, linkStats, pct, perDay, rate, totals, type Totals } from './stats'
 import { Stat } from './Stat'
 import { useNow } from './useNow'
@@ -93,6 +95,11 @@ export function OutreachDashboardPage() {
   const msgs = useMemo(() => data?.messages ?? [], [data])
   const clicks = useMemo(() => data?.clicks ?? [], [data])
   const replies = data?.replies ?? []
+  const [blockReply, setBlockReply] = useState<ReplyRow | null>(null)
+  // already on the client's suppression list or the campaign's block list: shown instead of the button
+  const isReplyBlocked = (r: ReplyRow) =>
+    isBlocked(new Set(db.suppressions.filter((s) => s.clientId === r.clientId).map((s) => s.email)), r.fromEmail) ||
+    (!!r.campaignId && isBlocked(new Set(db.campaignBlocks.filter((b) => b.campaignId === r.campaignId).map((b) => b.entry)), r.fromEmail))
   const leadName = new Map(db.leads.map((l) => [l.id, l.companyName]))
   const unsub = useMemo(() => data?.unsubscribed ?? new Set<string>(), [data])
   const all = useMemo(() => totals(msgs, clicks, unsub), [msgs, clicks, unsub])
@@ -259,6 +266,13 @@ export function OutreachDashboardPage() {
                       {r.forwardError && <div className="small warn">{t('out.dash.notForwarded', { reason: r.forwardError })}</div>}
                     </div>
                     <span className={`chip ${r.autoReply ? '' : 'primary'}`}>{r.autoReply ? t('out.dash.autoReply') : t('out.ev.replied')}</span>
+                    {r.fromEmail && r.clientId && (isReplyBlocked(r) ? (
+                      <span className="chip warn">{t('out.blk.onList')}</span>
+                    ) : (
+                      <button type="button" className="btn small" onClick={() => setBlockReply(r)} title={t('out.blk.sheetTitle', { email: r.fromEmail })}>
+                        <Ban size={14} /> {t('out.blk.block')}
+                      </button>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -295,6 +309,15 @@ export function OutreachDashboardPage() {
             )}
           </Section>
         </>
+      )}
+      {blockReply && (
+        <BlockSheet
+          clientId={blockReply.clientId}
+          campaign={db.campaigns.find((c) => c.id === blockReply.campaignId) ?? null}
+          email={blockReply.fromEmail}
+          note={blockReply.snippet.slice(0, 120)}
+          onClose={() => setBlockReply(null)}
+        />
       )}
     </>
   )

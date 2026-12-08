@@ -131,7 +131,24 @@ export const selectLeads = (leads: Lead[], f: LeadFilter) => {
   return leads.filter((l) => matchesFilter(l, f) && !out.has(l.id))
 }
 
-export type SkipReason = 'no_email' | 'duplicate' | 'suppressed' | 'already_contacted' | 'missing'
+export type SkipReason = 'no_email' | 'duplicate' | 'suppressed' | 'blocked' | 'already_contacted' | 'missing'
+
+/**
+ * Block-list entries that match an address: the address itself and `@domain` for its domain and every
+ * parent domain (`a@mail.firma.ch` → `a@mail.firma.ch`, `@mail.firma.ch`, `@firma.ch`), never a bare `@ch`.
+ */
+export function blockKeys(email: string): string[] {
+  const e = email.trim().toLowerCase()
+  const at = e.lastIndexOf('@')
+  if (at < 0) return e ? [e] : []
+  const keys = [e]
+  const parts = e.slice(at + 1).split('.')
+  for (let i = 0; i < parts.length - 1; i++) keys.push('@' + parts.slice(i).join('.'))
+  return keys
+}
+
+/** Whether a block list (addresses and `@domain` entries) covers this address. */
+export const isBlocked = (list: Set<string>, email: string) => blockKeys(email).some((k) => list.has(k))
 
 export interface PlannedRecipient {
   lead: Lead
@@ -148,7 +165,10 @@ export interface PlannedRecipient {
 export function planRecipients(input: {
   leads: Lead[]
   templateIds: string[]
+  /** The client's suppression list: addresses and `@domain` entries, all campaigns. */
   suppressed: Set<string>
+  /** This campaign's own block list (same kind of entries). */
+  blocked?: Set<string>
   contacted: Set<string>
   allowRepeat: boolean
   /** Required placeholders that are empty for this lead and template. */
@@ -163,7 +183,8 @@ export function planRecipients(input: {
     if (!email) { skip('no_email'); continue }
     if (seen.has(email)) { skip('duplicate'); continue }
     seen.add(email)
-    if (input.suppressed.has(email)) { skip('suppressed'); continue }
+    if (isBlocked(input.suppressed, email)) { skip('suppressed'); continue }
+    if (input.blocked && isBlocked(input.blocked, email)) { skip('blocked'); continue }
     if (!input.allowRepeat && input.contacted.has(email)) { skip('already_contacted'); continue }
     if (input.templateIds.length === 0) { skip('missing:template'); continue }
     const templateId = input.templateIds[n % input.templateIds.length]

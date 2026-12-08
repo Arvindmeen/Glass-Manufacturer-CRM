@@ -96,3 +96,30 @@ export function parseEmailList(text: string): string[] {
   const found = text.match(/[^\s,;<>"'()]*@[^\s,;<>"'()]*/g) ?? []
   return [...new Set(found.map((e) => e.replace(/^mailto:/i, '').toLowerCase()))]
 }
+
+/** A whole-domain block entry: `@firma.ch` (also covers `@mail.firma.ch`). */
+export const DOMAIN_ENTRY_RE = /^@([a-z0-9](-?[a-z0-9])*\.)+[a-z]{2,}$/
+export const isDomainEntry = (entry: string) => entry.startsWith('@')
+
+/**
+ * Entries for a block list from pasted text: addresses (`hans@firma.ch`, also `"Hans" <hans@firma.ch>`
+ * or `mailto:`), and whole domains written as `@firma.ch`, `*@firma.ch` or just `firma.ch`.
+ * Words without a dot or @ (names) are ignored; anything with an @ that is no valid entry counts as invalid.
+ */
+export function parseBlockList(text: string): { valid: string[]; invalid: string[] } {
+  const valid = new Set<string>()
+  const invalid = new Set<string>()
+  for (const raw of text.toLowerCase().split(/[\s,;<>"'()[\]]+/)) {
+    let tok = raw.replace(/^mailto:/, '').replace(/^\*@/, '@').replace(/^\.+|\.+$/g, '')
+    if (!tok) continue
+    if (!tok.includes('@')) {
+      // a bare domain ("firma.ch", "https://www.firma.ch/") blocks the whole domain
+      tok = tok.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')
+      if (DOMAIN_ENTRY_RE.test('@' + tok)) valid.add('@' + tok)
+      continue
+    }
+    if (tok.startsWith('@') ? DOMAIN_ENTRY_RE.test(tok) : EMAIL_RE.test(tok)) valid.add(tok)
+    else invalid.add(tok)
+  }
+  return { valid: [...valid], invalid: [...invalid] }
+}

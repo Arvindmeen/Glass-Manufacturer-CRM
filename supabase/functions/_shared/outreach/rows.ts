@@ -2,7 +2,7 @@
  * camelCase (app) ↔ snake_case (SQL) mapping for the outreach tables.
  * Pure functions, shared by the browser adapter and the edge functions.
  */
-import type { Campaign, Lead, OutreachClient, Product, Recipient, SendingDomain, Suppression, Template } from './types.ts'
+import type { Campaign, CampaignBlock, Lead, OutreachClient, Product, Recipient, SendingDomain, Suppression, Template } from './types.ts'
 
 const snake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
 const camel = (k: string) => k.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())
@@ -64,7 +64,8 @@ export const templateFromRow = (r: Record<string, unknown>) => fromRow<Template>
 
 export const CAMPAIGN_KEYS: (keyof Campaign)[] = ['id', 'clientId', 'name', 'status', 'templateIds', 'domainIds', 'leadFilter', 'dryRun', 'pauseReason', 'startedAt', 'completedAt', 'createdAt', 'updatedAt']
 export const RECIPIENT_KEYS: (keyof Recipient)[] = ['id', 'campaignId', 'clientId', 'leadId', 'email', 'templateId', 'position', 'status', 'skipReason', 'domainId', 'messageId', 'attempts', 'lastError', 'notBefore', 'sentAt', 'createdAt']
-export const SUPPRESSION_KEYS: (keyof Suppression)[] = ['clientId', 'email', 'reason', 'createdAt']
+export const SUPPRESSION_KEYS: (keyof Suppression)[] = ['clientId', 'email', 'reason', 'note', 'createdAt']
+export const CAMPAIGN_BLOCK_KEYS: (keyof CampaignBlock)[] = ['campaignId', 'clientId', 'entry', 'note', 'createdAt']
 
 export const campaignFromRow = (r: Record<string, unknown>): Campaign => {
   const c = fromRow<Campaign>(r, CAMPAIGN_KEYS)
@@ -79,3 +80,7 @@ export const campaignFromRow = (r: Record<string, unknown>): Campaign => {
 }
 export const recipientFromRow = (r: Record<string, unknown>) => fromRow<Recipient>(r, RECIPIENT_KEYS)
 export const suppressionFromRow = (r: Record<string, unknown>) => fromRow<Suppression>(r, SUPPRESSION_KEYS)
+export const campaignBlockFromRow = (r: Record<string, unknown>): CampaignBlock => {
+  const b = fromRow<CampaignBlock>(r, CAMPAIGN_BLOCK_KEYS)
+  return { ...b, note: b.note ?? '' }
+}

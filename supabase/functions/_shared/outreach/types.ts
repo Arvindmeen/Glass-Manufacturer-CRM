@@ -177,6 +177,17 @@ export interface Suppression {
   clientId: OID
   email: string
   reason: 'unsubscribe' | 'bounce' | 'complaint' | 'manual'
+  /** Why it was added by hand, e.g. the reply "please never contact me again". */
+  note?: string
+  createdAt: string
+}
+
+/** One entry of a campaign's own block list: an address or a whole domain (`@firma.ch`). */
+export interface CampaignBlock {
+  campaignId: OID
+  clientId: OID
+  entry: string
+  note: string
   createdAt: string
 }
 
@@ -190,4 +201,5 @@ export interface OutreachDB {
   campaigns: Campaign[]
   recipients: Recipient[]
   suppressions: Suppression[]
+  campaignBlocks: CampaignBlock[]
 }

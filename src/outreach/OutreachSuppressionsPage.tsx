@@ -3,11 +3,12 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Download, Plus, Trash2 } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { formatDate, matches } from '../lib/format'
-import { PageHead, SearchInput, Sheet, toast, useSearchQuery } from '../components/ui'
-import { addSuppressions, removeSuppression, useOutreach } from './store'
-import { EMAIL_RE, parseEmailList } from './validate'
+import { PageHead, SearchInput, useSearchQuery } from '../components/ui'
+import { removeSuppression, useOutreach } from './store'
+import { isDomainEntry } from './validate'
+import { BlockListSheet } from './Blocking'
 
-/** /outreach/clients/:id/suppressions: addresses this client never emails again. */
+/** /outreach/clients/:id/suppressions: addresses and whole domains this client never emails again. */
 export function OutreachSuppressionsPage() {
   const { id } = useParams()
   const t = useT()
@@ -17,13 +18,14 @@ export function OutreachSuppressionsPage() {
   const [adding, setAdding] = useState(false)
   const client = clients.find((c) => c.id === id)
   const list = useMemo(
-    () => suppressions.filter((s) => s.clientId === id && matches(q, s.email, s.reason)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    () => suppressions.filter((s) => s.clientId === id && matches(q, s.email, s.reason, s.note ?? '')).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [suppressions, id, q],
   )
   if (!client) return <Navigate to="/outreach" replace />
 
   const exportCSV = () => {
-    const csv = ['email,reason,created_at', ...list.map((s) => `${s.email},${s.reason},${s.createdAt}`)].join('\n')
+    const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+    const csv = ['email,reason,note,created_at', ...list.map((s) => [s.email, s.reason, s.note ?? '', s.createdAt].map(cell).join(','))].join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     a.download = `${client.slug}-suppressions.csv`
@@ -56,8 +58,9 @@ export function OutreachSuppressionsPage() {
           <div key={s.email} className="list-item">
             <div className="grow">
               <div className="title">{s.email}</div>
-              <div className="sub">{formatDate(s.createdAt, locale)}</div>
+              <div className="sub">{[formatDate(s.createdAt, locale), s.note].filter(Boolean).join(' · ')}</div>
             </div>
+            {isDomainEntry(s.email) && <span className="chip">{t('out.sup.domain')}</span>}
             <span className={`chip ${s.reason === 'complaint' || s.reason === 'bounce' ? 'danger' : ''}`}>{t(`out.sup.reason.${s.reason}`)}</span>
             <button
               className="btn small ghost icon"
@@ -73,39 +76,7 @@ export function OutreachSuppressionsPage() {
           </div>
         ))}
       </div>
-      {adding && <AddSheet clientId={client.id} onClose={() => setAdding(false)} />}
+      {adding && <BlockListSheet clientId={client.id} onClose={() => setAdding(false)} />}
     </>
-  )
-}
-
-function AddSheet({ clientId, onClose }: { clientId: string; onClose: () => void }) {
-  const t = useT()
-  const [text, setText] = useState('')
-  const emails = parseEmailList(text)
-  const valid = emails.filter((e) => EMAIL_RE.test(e))
-  const invalid = emails.length - valid.length
-  return (
-    <Sheet
-      title={t('out.sup.add')}
-      onClose={onClose}
-      footer={
-        <button
-          className="btn primary"
-          disabled={valid.length === 0}
-          onClick={() => {
-            const n = addSuppressions(clientId, valid)
-            toast(t('out.sup.added', { n }))
-            onClose()
-          }}
-        >
-          {t('out.sup.addN', { n: valid.length })}
-        </button>
-      }
-    >
-      <div className="form">
-        <textarea className="textarea mono" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('out.sup.addPh')} autoFocus />
-        {invalid > 0 && <span className="small" style={{ color: 'var(--danger)' }}>{t('out.sup.invalid', { n: invalid })}</span>}
-      </div>
-    </Sheet>
   )
 }
