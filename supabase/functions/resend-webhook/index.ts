@@ -59,7 +59,10 @@ Deno.serve(async (req): Promise<Response> => {
     }
 
     const patch: Record<string, unknown> = {}
-    const status = nextStatus(String(msg.status), ev.type)
+    // A soft (temporary) bounce is only logged: the email may still arrive, so it neither marks the
+    // message as bounced nor counts towards the bounce rate that pauses a campaign.
+    const softBounce = ev.type === 'bounced' && !ev.hardBounce
+    const status = softBounce ? String(msg.status) : nextStatus(String(msg.status), ev.type)
     if (status !== msg.status) patch.status = status
     if (ev.type === 'delivered' && !msg.delivered_at) patch.delivered_at = ev.occurredAt
     if (ev.type === 'opened' && !msg.opened_at) patch.opened_at = ev.occurredAt
@@ -79,7 +82,7 @@ Deno.serve(async (req): Promise<Response> => {
     }
 
     let paused: string | null = null
-    if ((ev.type === 'bounced' || ev.type === 'complained') && msg.campaign_id) {
+    if (((ev.type === 'bounced' && !softBounce) || ev.type === 'complained') && msg.campaign_id) {
       const [{ data: cRow }, { data: rows }] = await Promise.all([
         admin.from('clients').select('*').eq('id', clientId).single(),
         admin.from('messages').select('status').eq('campaign_id', msg.campaign_id).eq('kind', 'campaign').in('status', COUNTED),
