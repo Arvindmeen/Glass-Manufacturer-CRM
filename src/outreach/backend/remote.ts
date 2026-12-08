@@ -98,11 +98,18 @@ async function selectAll(table: string, order: [string, string] = ['created_at',
   const sb = await getSupabase()
   const out: Record<string, unknown>[] = []
   const page = 1000
-  for (let from = 0; ; from += page) {
-    const { data, error } = await sb.from(table).select('*').order(order[0]).order(order[1]).range(from, from + page - 1)
+  // The first page also asks for the total, so a lower server row cap (Supabase API "Max rows")
+  // cannot cut the list short: we page on until every row is there.
+  let total: number | null = null
+  for (let from = 0; ; ) {
+    const q = from === 0 ? sb.from(table).select('*', { count: 'exact' }) : sb.from(table).select('*')
+    const { data, error, count } = await q.order(order[0]).order(order[1]).range(from, from + page - 1)
     if (error) throw error
-    out.push(...(data ?? []))
-    if (!data || data.length < page) return out
+    const rows = data ?? []
+    out.push(...rows)
+    if (from === 0) total = typeof count === 'number' ? count : null
+    if (rows.length === 0 || (total !== null ? out.length >= total : rows.length < page)) return out
+    from += rows.length
   }
 }
 

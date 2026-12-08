@@ -17,6 +17,20 @@ const PATTERNS = [
 ]
 const SKIP = /\.(pdf|png|jpe?g|gif|ico|woff2?)$/i
 
+// Supabase keys are JWTs. The anon key may be in the app; a JWT whose payload says
+// role "service_role" must never be, whatever variable it is in.
+const JWT = /eyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}/g
+function hasServiceRoleJwt(line) {
+  for (const m of line.matchAll(JWT)) {
+    try {
+      if (/"role"\s*:\s*"service_role"/.test(Buffer.from(m[1], 'base64url').toString('utf8'))) return true
+    } catch {
+      /* not a JWT */
+    }
+  }
+  return false
+}
+
 const staged = process.argv.includes('--staged')
 const files = execSync(staged ? 'git diff --cached --name-only --diff-filter=ACM' : 'git ls-files', { encoding: 'utf8' })
   .split('\n')
@@ -34,7 +48,7 @@ for (const f of files) {
   if (SKIP.test(f) || !existsSync(f)) continue
   const text = readFileSync(f, 'utf8')
   text.split('\n').forEach((line, i) => {
-    if (PATTERNS.some((re) => re.test(line))) hits.push(`${f}:${i + 1}`)
+    if (PATTERNS.some((re) => re.test(line)) || hasServiceRoleJwt(line)) hits.push(`${f}:${i + 1}`)
   })
 }
 
