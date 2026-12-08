@@ -607,6 +607,7 @@ export const de: Record<TKey, string> = {
   'out.lead.history': "Verlauf",
   'out.lead.noHistory': "An diesen Lead wurden noch keine E-Mails versendet.",
   'out.lead.historyCount': "{n} E-Mails",
+  'out.lead.historyCountOne': "1 E-Mail",
   'out.lead.testEmail': "Test-E-Mail",
   'out.f.receiveReplies': "Antworten erfassen (Resend Inbound)",
   'out.f.forwardTo': "Antworten weiterleiten an",

@@ -618,6 +618,7 @@ export const en = {
   'out.lead.history': "History",
   'out.lead.noHistory': "No emails were sent to this lead yet.",
   'out.lead.historyCount': "{n} emails",
+  'out.lead.historyCountOne': "1 email",
   'out.lead.testEmail': "Test email",
   'out.f.receiveReplies': "Track replies (Resend inbound)",
   'out.f.forwardTo': "Forward replies to",

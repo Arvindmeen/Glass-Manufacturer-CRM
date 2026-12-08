@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Copy } from 'lucide-react'
 import { useT } from '../i18n'
 import { toast } from '../components/ui'
-import { setWebhookSecret } from './store'
+import { setWebhookSecret, useOutreach } from './store'
 import { WEBHOOK_SECRET_RE } from '../../supabase/functions/_shared/outreach/webhook.ts'
 
 const FN_BASE = `${(import.meta.env.VITE_SUPABASE_URL ?? '').trim()}/functions/v1`
@@ -11,6 +11,9 @@ const WEBHOOK_EVENTS = ['email.delivered', 'email.bounced', 'email.complained', 
 /** Client page: how to connect Resend events (bounces, complaints) and the signing secret. */
 export function WebhookPanel({ clientId, hint }: { clientId: string; hint?: string }) {
   const t = useT()
+  // replies (Resend inbound) arrive on the same webhook: list the event once a domain tracks them
+  const receives = useOutreach().domains.some((d) => d.clientId === clientId && d.receiveReplies)
+  const events = receives ? [...WEBHOOK_EVENTS, 'email.received'] : WEBHOOK_EVENTS
   const [value, setValue] = useState('')
   const [open, setOpen] = useState(!hint)
   const [busy, setBusy] = useState(false)
@@ -68,7 +71,7 @@ export function WebhookPanel({ clientId, hint }: { clientId: string; hint?: stri
           </div>
         </li>
         <li>
-          {t('out.wh.step2')} <span className="muted">{WEBHOOK_EVENTS.join(', ')}</span>
+          {t('out.wh.step2')} <span className="muted">{events.join(', ')}</span>
         </li>
         <li>{t('out.wh.step3')}</li>
       </ol>
