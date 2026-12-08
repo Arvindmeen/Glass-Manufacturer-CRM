@@ -11,7 +11,7 @@
  *
  * `search` writes candidates in the lead import schema (docs/LEAD_IMPORT_SCHEMA.md).
  * `check` runs a file through the app's own import parser (src/outreach/leadImport.ts) and,
- * with --csv, writes the CSV next to it. Exit code 1 when a row would be rejected.
+ * with --csv, writes the CSV next to it (x.json → x.csv, x.csv → x.import.csv). Exit code 1 when a row would be rejected.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -187,7 +187,8 @@ async function check(args) {
   }
   if (args.csv) {
     const now = new Date().toISOString()
-    const csvPath = path.replace(/\.(json|csv)$/i, '') + '.csv'
+    // x.json → x.csv; a CSV input is never overwritten (rejected rows would be lost): x.csv → x.import.csv
+    const csvPath = /\.csv$/i.test(path) ? path.replace(/\.csv$/i, '.import.csv') : path.replace(/\.json$/i, '') + '.csv'
     writeFileSync(csvPath, leadsToCSV(plan.add.map((f, i) => ({ ...f, id: String(i), clientId: '', createdAt: now, updatedAt: now }))))
     report.csv = csvPath
   }
