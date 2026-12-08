@@ -76,8 +76,10 @@ export function OutreachDashboardPage() {
   }, [refresh])
 
   const clientName = new Map(db.clients.map((c) => [c.id, c.name]))
-  const templateName = new Map(db.templates.map((x) => [x.id, x.name]))
-  const campaignName = new Map(db.campaigns.map((c) => [c.id, c.name]))
+  // with all clients shown, campaigns and templates of different clients may share a name: add the client
+  const withClient = (name: string, cid: string) => (clientId ? name : `${name} · ${clientName.get(cid) ?? ''}`)
+  const templateName = new Map(db.templates.map((x) => [x.id, withClient(x.name, x.clientId)]))
+  const campaignName = new Map(db.campaigns.map((c) => [c.id, withClient(c.name, c.clientId)]))
 
   /* ---------- overview from the store: progress and expected finish ---------- */
   const overview = db.campaigns
@@ -345,7 +347,8 @@ function RateTable({ rows }: { rows: { key: string; name: string; s: Totals }[] 
   const t = useT()
   return (
     <div className="table-wrap">
-      <table className="dash-table">
+      {/* phones: each row becomes a card, every number with its own label (no sideways scrolling) */}
+      <table className="dash-table rate-table">
         <thead>
           <tr>
             <th />
@@ -364,18 +367,18 @@ function RateTable({ rows }: { rows: { key: string; name: string; s: Totals }[] 
         <tbody>
           {rows.map(({ key, name, s }) => (
             <tr key={key}>
-              <td>
+              <td className="rate-name">
                 {name}
                 {s.simulated > 0 && <span className="muted small"> · {t('out.dash.simulatedN', { n: s.simulated })}</span>}
               </td>
-              <td className="num">{s.sent}</td>
-              <td className="num">{pct(rate(s.delivered, s))}</td>
-              <td className="num">{pct(rate(s.bounced, s))}</td>
-              <td className="num">{pct(rate(s.complained, s), 2)}</td>
-              <td className="num">{pct(rate(s.unsubscribed, s))}</td>
-              <td className="num">{pct(rate(s.replied, s))}</td>
-              <td className="num">{pct(rate(s.clicked, s))}</td>
-              <td className="num muted">{pct(rate(s.opened, s), 0)}</td>
+              <td className="num" data-label={t('out.dash.sent')}>{s.sent}</td>
+              <td className="num" data-label={t('out.ev.delivered')}>{pct(rate(s.delivered, s))}</td>
+              <td className="num" data-label={t('out.ev.bounced')}>{pct(rate(s.bounced, s))}</td>
+              <td className="num" data-label={t('out.dash.complaintsShort')}>{pct(rate(s.complained, s), 2)}</td>
+              <td className="num" data-label={t('out.dash.unsubShort')}>{pct(rate(s.unsubscribed, s))}</td>
+              <td className="num" data-label={t('out.dash.replied')}>{pct(rate(s.replied, s))}</td>
+              <td className="num" data-label={t('out.dash.clickedEmails')}>{pct(rate(s.clicked, s))}</td>
+              <td className="num muted" data-label={t('out.dash.opensShort')}>{pct(rate(s.opened, s), 0)}</td>
             </tr>
           ))}
         </tbody>

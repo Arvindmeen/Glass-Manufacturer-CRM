@@ -585,6 +585,22 @@ h3 { font-size: 0.95rem; }
     box-shadow: 0 4px 14px rgb(0 0 0 / 14%); border-color: transparent;
   }
   .page-fabs .fab-main:active, .page-fabs .fab-alt:active { transform: scale(0.95); }
+  /* other floating actions (Save, Start, Pause, Delete, Export …): solid, so no page text shows through */
+  .page-fabs > .btn:not(.fab-main):not(.fab-alt) {
+    min-height: 44px; border-radius: 14px; padding: 0 16px; font-weight: 600;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 14%); border-color: transparent;
+  }
+  .page-fabs > .btn:not(.fab-main):not(.fab-alt):not(.primary) { background: var(--surface); }
+  .page-fabs > .btn.icon:not(.fab-main) { width: 44px; padding: 0; }
+  .page-fabs > .btn:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); }
+  /* three or more actions: one row along the bottom instead of a tall stack over the content */
+  .page-fabs:has(> :nth-child(3)) {
+    left: 16px; flex-direction: row; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: center; gap: 8px;
+    pointer-events: none;
+  }
+  .page-fabs:has(> :nth-child(3)) > * { pointer-events: auto; }
+  /* two stacked actions: room at the end of the page, so the last item can scroll above them */
+  .main:has(.page-fabs > :nth-child(2):last-child) { padding-bottom: calc(var(--nav-h) + 150px + env(safe-area-inset-bottom)); }
 }
 
 .key-saved {
@@ -810,3 +826,26 @@ a.chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 .dash-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dash-url { word-break: break-all; }
 .table-wrap { overflow-x: auto; }
+
+/* ---------- phones first: Outreach on small screens and touch devices ---------- */
+/* dashboard rate tables: one card per row on phones, each number with its label */
+@media (max-width: 699px) {
+  .rate-table thead { display: none; }
+  .rate-table, .rate-table tbody { display: block; }
+  .rate-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; padding: 10px 2px; border-bottom: 1px solid var(--line, #dde3e6); }
+  .rate-table td { border: 0; padding: 0; }
+  .rate-table td.rate-name { grid-column: 1 / -1; font-weight: 600; }
+  .rate-table td.num { text-align: left; display: flex; flex-direction: column; gap: 1px; font-size: 0.95rem; }
+  .rate-table td.num::before { content: attr(data-label); font-size: 0.72rem; font-weight: 500; color: var(--muted, #667); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .table-wrap:has(.rate-table) { overflow-x: visible; }
+}
+/* touch screens: every control at least 40px high, so it is easy to hit with a thumb */
+@media (pointer: coarse) {
+  .btn.small { min-height: 40px; }
+  .btn.small.icon { width: 40px; }
+  .toggle-chip { min-height: 40px; }
+  .select-trigger.v-compact { min-height: 40px; }
+  .sync-bar .btn { min-height: 40px; }
+  input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; }
+  .unsub-card .btn { width: 100%; min-height: 48px; }
+}
