@@ -34,6 +34,14 @@ describe('time in Europe/Zurich', () => {
     expect(dayStartUtc('Europe/Zurich', new Date('2026-07-06T10:00:00Z')).toISOString()).toBe('2026-07-05T22:00:00.000Z')
     expect(dayStartUtc('Europe/Zurich', new Date('2026-12-06T23:30:00Z')).toISOString()).toBe('2026-12-06T23:00:00.000Z')
   })
+  it('finds local midnight on the days the clocks change', () => {
+    // 28 Mar 2027: midnight still UTC+1 (23:00Z), afternoon UTC+2
+    expect(dayStartUtc('Europe/Zurich', new Date('2027-03-28T12:00:00Z')).toISOString()).toBe('2027-03-27T23:00:00.000Z')
+    expect(dayStartUtc('Europe/Zurich', new Date('2027-03-28T00:30:00Z')).toISOString()).toBe('2027-03-27T23:00:00.000Z')
+    // 25 Oct 2026: midnight still UTC+2 (22:00Z), afternoon UTC+1
+    expect(dayStartUtc('Europe/Zurich', new Date('2026-10-25T12:00:00Z')).toISOString()).toBe('2026-10-24T22:00:00.000Z')
+    expect(dayStartUtc('Europe/Zurich', new Date('2026-10-25T23:30:00Z')).toISOString()).toBe('2026-10-25T23:00:00.000Z')
+  })
   it('spaces sends randomly between min and max, never under 5 s', () => {
     expect(spacingMs(client(), () => 0)).toBe(60_000)
     expect(spacingMs(client(), () => 1)).toBe(240_000)

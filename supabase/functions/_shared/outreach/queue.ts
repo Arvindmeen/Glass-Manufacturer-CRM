@@ -49,11 +49,19 @@ export function inSendWindow(client: Pick<OutreachClient, 'timezone' | 'sendDays
 /** UTC instant of local midnight (start of "today" for daily limits) in the timezone. */
 export function dayStartUtc(timeZone: string, at: Date): Date {
   const z = zonedParts(at, timeZone)
-  const secs = at.getUTCSeconds()
-  // Offset of the zone at `at`: local wall clock read as UTC minus the real instant.
-  const localAsUtc = Date.UTC(z.year, z.month - 1, z.day, Math.floor(z.minutes / 60), z.minutes % 60, secs)
-  const offset = Math.round((localAsUtc - at.getTime()) / 60000) * 60000
-  return new Date(Date.UTC(z.year, z.month - 1, z.day) - offset)
+  const midnightAsUtc = Date.UTC(z.year, z.month - 1, z.day)
+  // The offset must be the one at midnight, not at `at`: on the days the clocks change they differ
+  // (e.g. Zurich 28 Mar 2027: midnight is still UTC+1, noon is UTC+2). Guess with the offset at `at`,
+  // then correct with the offset at the guessed instant.
+  const first = midnightAsUtc - zoneOffsetMs(timeZone, at)
+  return new Date(midnightAsUtc - zoneOffsetMs(timeZone, new Date(first)))
+}
+
+/** Offset of the zone at an instant: local wall clock read as UTC minus the real instant. */
+function zoneOffsetMs(timeZone: string, at: Date) {
+  const z = zonedParts(at, timeZone)
+  const localAsUtc = Date.UTC(z.year, z.month - 1, z.day, Math.floor(z.minutes / 60), z.minutes % 60, at.getUTCSeconds())
+  return Math.round((localAsUtc - at.getTime()) / 60000) * 60000
 }
 
 /** Random gap before the next send from the same domain, at least 5 s. */

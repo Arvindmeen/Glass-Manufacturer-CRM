@@ -52,6 +52,8 @@ Deno.serve(async (req): Promise<Response> => {
     ])
     const clients = new Map((cRows ?? []).map((r) => [String(r.id), clientFromRow(r)]))
     const domains = new Map((dRows ?? []).map((r) => [String(r.id), { ...domainFromRow(r), nextSendAt: r.next_send_at as string | null }]))
+    // A campaign only ever sends from its own client's domains (domain_ids is a plain id list).
+    for (const c of campaigns) c.domainIds = c.domainIds.filter((id) => domains.get(id)?.clientId === c.clientId)
     const keys = new Map<string, string | null>()
     for (const id of clientIds) keys.set(id, await resendKey(admin, id))
 
@@ -148,7 +150,7 @@ async function cached<T>(map: Map<string, T | null>, id: string, load: () => Pro
 async function processRecipient(ctx: Ctx, r: Rec, c: Campaign, client: OutreachClient, domain: SendingDomain, key: string): Promise<'sent' | 'skipped' | 'failed' | 'retry' | 'pause'> {
   const { admin } = ctx
   if (!r.lead_id) return skip(admin, r, 'lead_deleted')
-  const { data: leadRow } = await admin.from('leads').select('*').eq('id', r.lead_id).maybeSingle()
+  const { data: leadRow } = await admin.from('leads').select('*').eq('id', r.lead_id).eq('client_id', client.id).maybeSingle()
   if (!leadRow) return skip(admin, r, 'lead_deleted')
   const lead = leadFromRow(leadRow)
   const email = r.email
