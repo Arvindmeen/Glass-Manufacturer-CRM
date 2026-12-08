@@ -37,6 +37,13 @@ const outreachPages = [
   OutreachTemplateEditor, OutreachCampaignsPage, OutreachCampaignPage, OutreachSuppressionsPage, OutreachDashboardPage,
 ]
 
+// Opened straight on an Outreach address (link, refresh): fetch the frame, its screens and the database
+// connection at once, instead of one after another (frame → database library → screen).
+if (location.pathname.startsWith('/outreach')) {
+  outreachPages.forEach((p) => p.preload())
+  void import('./outreach/backend/supabase').then((m) => m.getSupabase()).catch(() => undefined)
+}
+
 export default function App() {
   useEffect(() => {
     // recipients opening an unsubscribe link need nothing else
