@@ -11,13 +11,14 @@ const devApiPlugin = () => ({
   name: 'dev-api-middleware',
   configureServer(server: ViteDevServer) {
     server.middlewares.use(async (req, res, next) => {
-      if (req.url && (req.url === '/api/verify' || req.url.startsWith('/api/verify?'))) {
+      const route = req.url?.match(/^\/api\/(verify|ai)(\?|$)/)?.[1]
+      if (route) {
         try {
-          const handler = (await import('./api/verify.ts')).default
+          const handler = (await import(`./api/${route}.ts`)).default
           await handler(req, res)
           return
         } catch (err) {
-          console.error('[dev-api] Error in /api/verify handler:', err)
+          console.error(`[dev-api] Error in /api/${route} handler:`, err)
         }
       }
       next()

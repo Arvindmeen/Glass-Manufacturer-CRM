@@ -125,14 +125,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   // Secret resolution strictly from environment variables: GATE_SECRET > GATE_PASSWORD_HASH
   const serverSecret = (process.env.GATE_SECRET || '').trim()
   const serverHash = (process.env.GATE_PASSWORD_HASH || (serverSecret ? sha256(serverSecret) : '')).trim()
-  const signingKey = serverSecret || serverHash || 'glasscrm-internal-signing-key'
+  // No built-in fallback key: a known key would let anyone sign their own session cookie.
+  const signingKey = serverSecret || serverHash
 
   // 1. Session verification check (GET or POST with action: 'check')
   if (method === 'GET' || (method === 'POST' && req.url?.includes('action=check'))) {
     const cookies = parseCookies(req.headers.cookie)
     const sessionCookie = cookies['glasscrm_session']
 
-    if (!sessionCookie) {
+    if (!sessionCookie || !signingKey) {
       return sendJson(res, 200, { ok: true, valid: false })
     }
 

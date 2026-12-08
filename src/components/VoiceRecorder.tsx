@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Mic } from 'lucide-react'
 import { useT } from '../i18n'
 import { aiErrorMessage } from '../lib/aiError'
-import { transcribe } from '../lib/openai'
+import { aiAvailable, transcribe } from '../lib/openai'
 import { useRecorder } from '../lib/useRecorder'
-import { vaultStatus, warmUp } from '../lib/keyVault'
+import { warmUp } from '../lib/keyVault'
+import { serverAIReady } from '../lib/aiServer'
 import { ErrorText } from './ui'
 import { VoiceBar } from './VoiceBar'
 
@@ -45,9 +46,9 @@ export function VoiceRecorder({
   const started = useRef(false)
 
   const begin = () => {
-    if (!vaultStatus().hasKey) return setError(t('voice.noKey'))
+    if (!aiAvailable()) return setError(t('voice.noKey'))
     setError('')
-    warmUp()
+    if (!serverAIReady()) warmUp()
     void rec.start()
   }
 

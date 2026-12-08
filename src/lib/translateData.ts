@@ -1,8 +1,7 @@
 import { allTexts, getDB, mapTexts } from '../store/db'
 import { seedTexts } from '../store/seed'
 import { getSettings, type Lang } from '../store/settings'
-import { vaultStatus } from './keyVault'
-import { translateTexts } from './openai'
+import { aiAvailable, translateTexts } from './openai'
 
 /*
  * The user's own entries follow the app language too. Demo texts switch from the built-in
@@ -52,7 +51,7 @@ export async function translateUserData(lang: Lang): Promise<TranslateResult> {
     const todo = [...new Set(allTexts(getDB()))].filter((s) => !demo.has(s) && mem[lang][s] === undefined && mem[other][s] === undefined)
 
     if (todo.length) {
-      if (!vaultStatus().hasKey) {
+      if (!aiAvailable()) {
         apply(mem, lang)
         return 'no-key'
       }

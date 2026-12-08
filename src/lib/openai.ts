@@ -2,16 +2,27 @@ import { checkOutput, GUARD_RULES, GuardError, hasForeignScript, languageRule, r
 import { getSettings } from '../store/settings'
 import { fullName, getDB } from '../store/db'
 import { MissingKeyError, vaultFetch, vaultStatus } from './keyVault'
+import { serverAIFetch, serverAIReady } from './aiServer'
 
-/** The key never leaves the vault: requests go through vaultFetch, which only talks to this origin. */
+/** Requests go through the server (/api/ai) when it holds the key, else through vaultFetch. */
 const BASE = 'https://api.openai.com/v1'
 export const CHAT_MODEL = 'gpt-4o-mini'
 const TRANSCRIBE_MODELS = ['gpt-4o-mini-transcribe', 'whisper-1']
 
 export { MissingKeyError }
 
+/** AI can run: through the server (key kept there) or with a key saved on this device. */
+export const aiAvailable = () => serverAIReady() || vaultStatus().hasKey
+
 function requireKey() {
-  if (!vaultStatus().hasKey) throw new MissingKeyError()
+  if (!aiAvailable()) throw new MissingKeyError()
+}
+
+/** The server is preferred, so the browser key is not used when the server can do it. */
+async function aiFetch(op: 'chat' | 'transcribe', path: string, init: RequestInit & { headers?: Record<string, string> }) {
+  const viaServer = await serverAIFetch(op, init)
+  if (viaServer) return viaServer
+  return vaultFetch(`${BASE}${path}`, init)
 }
 
 /** An HTTP error from OpenAI; `status` lets the UI explain what to do. */
@@ -53,7 +64,7 @@ export async function transcribe(audio: Blob): Promise<string> {
     // Any spoken language is accepted (detected automatically); CRM names help spell names right.
     // The prompt holds names only: English wording in it can make the model translate German speech.
     form.append('prompt', vocabulary())
-    const res = await vaultFetch(`${BASE}/audio/transcriptions`, {
+    const res = await aiFetch('transcribe', '/audio/transcriptions', {
       method: 'POST',
       body: form,
     })
@@ -92,7 +103,7 @@ export async function chat(messages: ChatMessage[], opts: { json?: boolean; temp
 async function complete(messages: ChatMessage[], opts: { json?: boolean; temperature?: number }) {
   requireKey()
   takeRateSlot()
-  const res = await vaultFetch(`${BASE}/chat/completions`, {
+  const res = await aiFetch('chat', '/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

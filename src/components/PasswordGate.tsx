@@ -11,15 +11,16 @@ import { getSettings, updateSettings, type Lang } from '../store/settings'
  *    - Verified on the server using crypto.timingSafeEqual (constant-time).
  *    - Sets an HttpOnly, SameSite=Strict, Secure session cookie with a 7-hour lifespan.
  *    - 0 secrets and 0 hashes in client JavaScript bundle.
- * 2. Client-side Fallback:
- *    - Uses import.meta.env.VITE_GATE_PASSWORD_HASH when serverless is unreachable (e.g. offline dev).
+ * 2. No client-side fallback: no password hash is ever built into the browser code, where it
+ *    could be read and guessed offline. Without /api/verify the gate stays closed.
  * 3. Client Isolation & Hardening:
  *    - Native ECMAScript private fields (`#privateField`) enforced by the JS engine runtime.
  *    - 7-hour active work session duration with Chrome suspension wakeup watchers.
  *    - Multi-tab synchronization via BroadcastChannel.
  */
 
-const ENV_HASH = (import.meta.env.VITE_GATE_PASSWORD_HASH || '').trim()
+// Only the server knows the password; the browser holds no hash of it.
+const ENV_HASH = ''
 const STORAGE_KEY = 'glasscrm:gate'
 const LOCKOUT_KEY = 'glasscrm:gate:lock'
 
@@ -205,7 +206,7 @@ class GateSecurityEngine {
   /**
    * Validates the entered password:
    * 1. Attempts serverless verification at /api/verify.
-   * 2. Falls back to client-side verification via VITE_GATE_PASSWORD_HASH if offline.
+   * 2. Never verifies in the browser: when the server cannot be reached, the attempt fails.
    */
   async verify(input: string): Promise<{ ok: boolean; lockoutSec: number }> {
     const lockout = this.getLockoutRemaining()
@@ -245,46 +246,7 @@ class GateSecurityEngine {
         return { ok: false, lockoutSec: penalty }
       }
     } catch {
-      // Serverless endpoint unavailable — proceed to fallback
-    }
-
-    // 2. Client-side fallback via VITE_GATE_PASSWORD_HASH
-    if (this.#targetHash) {
-      await new Promise((res) => setTimeout(res, 350))
-
-      const computed = await this.#sha256(input)
-      const matches = computed === this.#targetHash
-
-      if (!matches) {
-        const remainingLockout = this.#registerFailedAttempt()
-        return { ok: false, lockoutSec: remainingLockout }
-      }
-
-      this.#clearLockout()
-
-      try {
-        const unlockedAt = Date.now()
-        const expiresAt = unlockedAt + this.#sessionDurationMs
-        const token = [...crypto.getRandomValues(new Uint8Array(20))]
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('')
-        const ua = navigator.userAgent
-        const sig = await this.#createSignature(expiresAt, token, ua)
-
-        const session: GateSession = {
-          hash: this.#targetHash,
-          unlockedAt,
-          expiresAt,
-          token,
-          sig,
-          ua,
-        }
-        localStorage.setItem(this.#storageKey, JSON.stringify(session))
-      } catch {
-        // storage blocked
-      }
-
-      return { ok: true, lockoutSec: 0 }
+      // Server unreachable: never unlock without it
     }
 
     const remainingLockout = this.#registerFailedAttempt()
