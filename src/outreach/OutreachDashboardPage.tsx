@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight, FlaskConical, RefreshCw } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
@@ -35,12 +35,15 @@ export function OutreachDashboardPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [updated, setUpdated] = useState<string | null>(null)
+  // only the newest request may show its result (an older, slower one must not overwrite a new filter)
+  const requestNo = useRef(0)
 
   const clients = useMemo(() => db.clients.filter((c) => !c.archived || c.id === clientId).sort((a, b) => a.name.localeCompare(b.name)), [db.clients, clientId])
   const campaignOptions = db.campaigns.filter((c) => (!clientId || c.clientId === clientId) && c.status !== 'draft').sort((a, b) => a.name.localeCompare(b.name))
 
   const refresh = useCallback(async () => {
     if (!remote) return
+    const no = ++requestNo.current
     setLoading(true)
     try {
       const end = dayStart(to)
@@ -49,13 +52,14 @@ export function OutreachDashboardPage() {
         loadStats({ clientId: clientId || undefined, campaignId: campaignId || undefined, from: dayStart(from).toISOString(), to: end.toISOString() }),
         reloadRemote(),
       ])
+      if (no !== requestNo.current) return
       setData(d)
       setError('')
       setUpdated(new Date().toISOString())
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (no === requestNo.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setLoading(false)
+      if (no === requestNo.current) setLoading(false)
     }
   }, [remote, clientId, campaignId, from, to])
 

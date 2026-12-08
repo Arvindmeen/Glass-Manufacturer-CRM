@@ -61,7 +61,7 @@ export async function loadCampaignMessages(campaignId: string): Promise<Map<stri
   const sb = await getSupabase()
   const out = new Map<string, MessageRow>()
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('messages').select('*').eq('campaign_id', campaignId).order('created_at').range(from, from + 999)
+    const { data, error } = await sb.from('messages').select('*').eq('campaign_id', campaignId).order('created_at').order('id').range(from, from + 999)
     if (error) throw error
     for (const r of data ?? []) {
       const m = toMessage(r)
@@ -172,7 +172,8 @@ export async function loadStats(q: StatsQuery): Promise<StatsData> {
     let r = sb.from('messages').select('*').eq('kind', 'campaign').gte('created_at', q.from).lt('created_at', q.to)
     if (q.clientId) r = r.eq('client_id', q.clientId)
     if (q.campaignId) r = r.eq('campaign_id', q.campaignId)
-    return r.order('created_at').range(from, from + 999)
+    // id as tie-breaker: rows with the same time must not shift between pages
+    return r.order('created_at').order('id').range(from, from + 999)
   })
   const messages = rows.map(toMessage)
   const replies = await loadReplies(q)
@@ -182,12 +183,12 @@ export async function loadStats(q: StatsQuery): Promise<StatsData> {
     pages<{ message_id: string; link_index: number; url: string; clicked_at: string }>((from) => {
       let r = sb.from('link_clicks').select('message_id, link_index, url, clicked_at').gte('clicked_at', q.from)
       if (q.clientId) r = r.eq('client_id', q.clientId)
-      return r.order('clicked_at').range(from, from + 999)
+      return r.order('clicked_at').order('id').range(from, from + 999)
     }),
     pages<{ message_id: string }>((from) => {
       let r = sb.from('message_events').select('message_id').eq('type', 'unsubscribed').gte('occurred_at', q.from)
       if (q.clientId) r = r.eq('client_id', q.clientId)
-      return r.order('occurred_at').range(from, from + 999)
+      return r.order('occurred_at').order('id').range(from, from + 999)
     }),
   ])
   const ids = new Set(messages.map((m) => m.id))
