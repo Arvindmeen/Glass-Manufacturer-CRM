@@ -46,7 +46,11 @@ export function parseArgs(argv) {
   return out
 }
 
-/** Criteria → SPARQL. Keywords: any of them in the purpose (Zweck) or the name; excludes: none of them. */
+/**
+ * Criteria → SPARQL. Keywords: any of them in the purpose (Zweck) or the name; excludes: none of them.
+ * Ordered by a hash of the company IRI, not by name: a limit then picks companies spread over the
+ * whole alphabet (not only A–C), and the same criteria always give the same companies.
+ */
 export function buildQuery({ keywords, exclude = [], cantons = [], legalForms = [], limit = 50 }) {
   if (!keywords.length) throw new Error('at least one keyword is needed (--keywords)')
   const bad = cantons.filter((c) => !CANTONS.includes(c))
@@ -72,7 +76,7 @@ SELECT ?c ?name ?zweck ?uid ?form ?street ?zip ?town ?canton ?url WHERE {
   OPTIONAL { ?c schema:url ?url }
   OPTIONAL { ?c schema:identifier ?uid FILTER(CONTAINS(STR(?uid), "/UID/")) }
 }
-ORDER BY ?name
+ORDER BY MD5(STR(?c))
 LIMIT ${Math.max(1, Math.min(1000, Number(limit) || 50))}`
 }
 
@@ -149,7 +153,7 @@ async function search(args) {
     const key = lead.custom.zefix_id || lead.company_name
     if (!seen.has(key) || (!seen.get(key).uid && lead.uid)) seen.set(key, lead)
   }
-  let leads = [...seen.values()]
+  let leads = [...seen.values()].sort((a, b) => a.company_name.localeCompare(b.company_name, 'de'))
   let dropped = 0
   if (args.status !== false) {
     const kept = []
@@ -164,7 +168,9 @@ async function search(args) {
   const out = resolve(ROOT, String(args.out || `research/candidates-${Date.now()}.json`))
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, JSON.stringify(leads, null, 2) + '\n')
-  console.log(JSON.stringify({ file: out, found: rows.length ? seen.size : 0, kept: leads.length, droppedInactive: dropped, withWebsite: leads.filter((l) => l.website).length }))
+  // the limit cut the list: more companies match (raise --limit or narrow the criteria)
+  const limitReached = rows.length >= Math.max(1, Math.min(1000, Number(crit.limit) || 50))
+  console.log(JSON.stringify({ file: out, found: rows.length ? seen.size : 0, limitReached, kept: leads.length, droppedInactive: dropped, withWebsite: leads.filter((l) => l.website).length }))
 }
 
 async function check(args) {

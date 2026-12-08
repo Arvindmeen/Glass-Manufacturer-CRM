@@ -26,6 +26,9 @@ describe('lead research: register query', () => {
     expect(q).toContain('<https://ld.admin.ch/ech/97/legalforms/0106> <https://ld.admin.ch/ech/97/legalforms/0107>')
     expect(q).toContain('schema:legalName ?name')
     expect(q).toContain('LIMIT 40')
+    // spread over the alphabet, stable: not cut after the first letters
+    expect(q).toContain('ORDER BY MD5(STR(?c))')
+    expect(q).not.toContain('ORDER BY ?name')
   })
   it('escapes quotes in keywords and rejects bad criteria', () => {
     expect(buildQuery({ keywords: ['a"b'] })).toContain('"a\\"b"')

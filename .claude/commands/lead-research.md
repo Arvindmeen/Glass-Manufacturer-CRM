@@ -29,7 +29,7 @@ Criteria from the arguments: `$ARGUMENTS`
 | `exclude` | drop companies whose purpose/name contains one of these | `glasfaser,optik` |
 | `canton` | one or more canton codes | `BE,SO` |
 | `legal-form` | `AG`, `GmbH`, `Genossenschaft`, `Einzelunternehmen`, … | `AG,GmbH` |
-| `limit` | max. companies from the register (default 30, max 1000) | `50` |
+| `limit` | max. companies from the register (default 50, max 1000); picked across the whole alphabet | `50` |
 | `signals` | optional website / fact signals to look for and to note | `simap award, Fassadenbau, Referenzen Schulhaus` |
 | `name` | file name (default from keywords + canton) | `glas-be` |
 
@@ -48,6 +48,7 @@ needed (the purpose is written in the language of the canton): add the obvious t
    It writes candidates in the import schema (`company_name`, `uid`, `legal_form`, `address`, `canton`, `purpose`,
    `source: "zefix <date>"`, `custom.zefix_id`) and drops companies that are deleted or in liquidation.
    If it finds nothing, loosen the criteria (fewer filters, other spellings) and tell the user.
+   `limitReached: true` means more companies match than the limit: tell the user (they can raise `limit`).
 
 2. **Relevance pass:** read each `purpose`. Remove companies that only match by accident (e.g. "Glasfaser" for a
    glazing search, holding companies, pure real-estate firms). Tell the user how many you removed and why (short).
