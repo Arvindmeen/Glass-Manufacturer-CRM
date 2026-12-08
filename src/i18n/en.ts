@@ -298,6 +298,7 @@ export const en = {
   'out.key.remove': "Remove",
   'out.key.invalid': "That is not a Resend key (starts with re_).",
   'out.key.note': "Encrypted on this device. Moves to the server once Supabase is connected.",
+  'out.key.noteRemote': "Stored on the server and never shown again; only the last 4 characters are visible. Used only by the sending functions.",
   'out.key.saved': "Key saved",
   'out.key.removed': "Key removed",
   'out.key.failed': "Could not store the key on this device.",

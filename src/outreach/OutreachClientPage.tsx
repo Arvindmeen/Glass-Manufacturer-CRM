@@ -185,6 +185,7 @@ function Row({ label, value }: { label: string; value: string }) {
 /** Write-only key entry: the stored key is never shown again, only its last 4 characters. */
 function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
   const t = useT()
+  const remote = useStoreStatus().mode === 'remote'
   const [value, setValue] = useState('')
   const [open, setOpen] = useState(!hint)
   const [busy, setBusy] = useState(false)
@@ -254,7 +255,7 @@ function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
           {invalid && <span className="error" style={{ width: '100%' }}>{t('out.key.invalid')}</span>}
         </form>
       )}
-      <span className="muted" style={{ fontSize: '0.8rem' }}>{t('out.key.note')}</span>
+      <span className="muted" style={{ fontSize: '0.8rem' }}>{t(remote ? 'out.key.noteRemote' : 'out.key.note')}</span>
     </div>
   )
 }

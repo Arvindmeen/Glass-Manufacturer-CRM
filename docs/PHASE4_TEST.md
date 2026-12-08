@@ -4,7 +4,7 @@ Tested 2026-12-08 against the live Supabase project and the app (local preview).
 Scope: sign-in (password, sign-up, magic link), the shared database as the store (writes, reads,
 key handling), offline browser mode and its upload, security of keys.
 
-Signing in needs a real account and password, which only the user enters. Everything up to the
+The user signed in themselves; the signed-in check is in section 5. Everything up to the
 sign-in screen was tested live; the sync code was tested against a simulated Supabase that
 behaves like the real API (including network delays and a lower row limit). Data isolation for a
 signed-in user was tested live in phase 1.
@@ -60,11 +60,35 @@ loading until every row is there. No extra requests in the normal case.
 text `SERVICE_ROLE_KEY=`. It now decodes every Supabase key it finds and blocks any key with the
 service role, wherever it is, so it can never end up in the app or in GitHub.
 
-## 5. Not covered here
+## 5. Signed-in check (live, user signed in themselves)
 
-- Signed-in round trip in the browser (create, edit, reload, sign out) and "Upload to Supabase" for
-  data saved in the browser: these need the user's sign-in. The upload flow was fixed and checked with
-  the user earlier (banner no longer returns after upload).
+A throw-away client "ZZ Test Phase 4" was used and deleted afterwards; the existing client was not touched.
+
+| Check | Result |
+|---|---|
+| Create a client → row in the database, signed-in user is its owner | ✅ |
+| Edit the postal address → saved in the database | ✅ |
+| Reload with the browser copy cleared → data comes from the database | ✅ |
+| Open a client page by direct link right after sign-in (no browser copy) | ❌ → **fixed** |
+| Save a dummy Resend key → screen shows only "Set (…9999)" | ✅ |
+| Full key stored on the server; not in the page, not in browser storage | ✅ |
+| Owner reads the key table directly with their own session → 0 rows; status call → hint only | ✅ |
+| Key note under the field in signed-in mode | ❌ → **fixed** |
+| Remove the key (asks first) → gone from the database | ✅ |
+| Delete the client (asks "Delete this client with all its domains and settings?") → gone from the database | ✅ |
+| Sign out → sign-in screen, browser storage empty, Back shows no data | ✅ |
+
+**Fix 3 — direct links:** right after sign-in the app drew the page once before switching from the
+browser store to the database. A page opened by link (e.g. a client page shared with a colleague, or
+the first visit after signing in) found no client in that moment and jumped back to the client list.
+The pages now wait ("Loading") until the data of the signed-in user is there.
+
+**Fix 4 — key note:** in signed-in mode the key field said "Encrypted on this device. Moves to the
+server once Supabase is connected". It now says the key is stored on the server, never shown again,
+only the last 4 characters are visible (English and German).
+
+"Upload to Supabase" for data saved in the browser was fixed and checked with the user earlier (banner
+no longer returns after upload).
 
 ## 6. Automated checks
 

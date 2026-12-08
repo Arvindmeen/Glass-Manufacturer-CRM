@@ -287,6 +287,7 @@ export const de: Record<TKey, string> = {
   'out.key.remove': "Entfernen",
   'out.key.invalid': "Das ist kein Resend-Schlüssel (beginnt mit re_).",
   'out.key.note': "Verschlüsselt auf diesem Gerät. Wechselt auf den Server, sobald Supabase verbunden ist.",
+  'out.key.noteRemote': "Auf dem Server gespeichert und nie wieder angezeigt; sichtbar sind nur die letzten 4 Zeichen. Nur die Versandfunktionen verwenden ihn.",
   'out.key.saved': "Schlüssel gespeichert",
   'out.key.removed': "Schlüssel entfernt",
   'out.key.failed': "Schlüssel konnte nicht gespeichert werden.",

@@ -86,7 +86,8 @@ const emit = () => listeners.forEach((l) => l())
 
 export type StoreStatus =
   | { mode: 'local' }
-  | { mode: 'remote'; state: 'loading' | 'ready' | 'error'; error?: string }
+  /** userId: whose data this is, so the shell can wait until the store has switched to the signed-in user. */
+  | { mode: 'remote'; userId: string; state: 'loading' | 'ready' | 'error'; error?: string }
 
 let status: StoreStatus = { mode: 'local' }
 const statusListeners = new Set<() => void>()
@@ -176,10 +177,12 @@ export function clearRemoteCache() {
  * Switch to Supabase (after sign-in). Shows this user's last snapshot at once (if any) and
  * refreshes it in the background. Local data stays untouched.
  */
+let remoteUser = ''
 export async function enterRemote(userId = '') {
+  remoteUser = userId
   cacheKey = userId ? CACHE_PREFIX + userId : ''
   const cached = cacheKey ? readCache(cacheKey) : null
-  setStatus({ mode: 'remote', state: cached ? 'ready' : 'loading' })
+  setStatus({ mode: 'remote', userId: remoteUser, state: cached ? 'ready' : 'loading' })
   snap = { rev: snap.rev + 1, db: cached ?? empty() }
   emit()
   await reloadRemote()
@@ -195,7 +198,7 @@ export async function reloadRemote() {
     if (seq !== loadSeq || !isRemote()) return
     snap = { rev: snap.rev + 1, db: sanitize(db) }
     lastLoaded = Date.now()
-    setStatus({ mode: 'remote', state: 'ready' })
+    setStatus({ mode: 'remote', userId: remoteUser, state: 'ready' })
     emit()
     writeCache()
   } catch (e) {
@@ -203,7 +206,7 @@ export async function reloadRemote() {
     const msg = e instanceof Error ? e.message : String(e)
     // with cached data on screen keep working and only report the failed refresh
     if (status.mode === 'remote' && status.state === 'ready') window.dispatchEvent(new CustomEvent(SYNC_ERROR, { detail: msg }))
-    else setStatus({ mode: 'remote', state: 'error', error: msg })
+    else setStatus({ mode: 'remote', userId: remoteUser, state: 'error', error: msg })
   }
 }
 

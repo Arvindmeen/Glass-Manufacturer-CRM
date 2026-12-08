@@ -40,6 +40,10 @@ export function OutreachShell() {
   if (auth.status === 'loading') return <div className="empty">{t('out.sync.loading')}</div>
   if (auth.status === 'signed-out') return <Login />
 
+  // Signed in, but the store has not switched to this user's database yet (that happens in the effect above):
+  // wait, so a page opened by link does not see the empty browser store and send the user away.
+  if (auth.status === 'signed-in' && (store.mode !== 'remote' || store.userId !== userId)) return <div className="empty">{t('out.sync.loading')}</div>
+
   if (auth.status === 'signed-in' && store.mode === 'remote' && store.state !== 'ready') {
     return (
       <>
