@@ -312,6 +312,7 @@ export const en = {
   'out.err.slugTaken': "Already used by another client",
   'out.err.domainTaken': "This domain is already added",
   'out.err.time': "Start must be before end",
+  'out.err.timezone': "Unknown time zone (use e.g. Europe/Zurich)",
   'out.err.spacing': "Max must be at least min",
   'out.err.rate': "Between 0.1 and 100",
   'out.err.days': "Pick at least one day",

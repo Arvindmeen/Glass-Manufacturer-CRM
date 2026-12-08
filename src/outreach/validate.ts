@@ -1,7 +1,7 @@
 import type { OutreachClient, SendingDomain } from './types'
 
 /** Field-level problems; keys are field names, values are i18n keys. */
-export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
+export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.timezone' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i
 export const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
@@ -35,12 +35,24 @@ export function isSubdomain(domain: string) {
   return labels.length > suffixLabels + 1
 }
 
+/** True when the browser/Deno Intl knows this IANA zone (an unknown zone would make the queue throw). */
+export function isValidTimeZone(tz: string) {
+  if (!tz.trim()) return false
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz.trim() })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function validateClient(c: OutreachClient, others: OutreachClient[]): Problems {
   const p: Problems = {}
   if (!c.name.trim()) p.name = 'out.err.required'
   if (!SLUG_RE.test(c.slug)) p.slug = 'out.err.slug'
   else if (others.some((o) => o.id !== c.id && o.slug === c.slug)) p.slug = 'out.err.slugTaken'
   if (!TIME_RE.test(c.sendStart) || !TIME_RE.test(c.sendEnd) || c.sendStart >= c.sendEnd) p.sendWindow = 'out.err.time'
+  if (!isValidTimeZone(c.timezone)) p.timezone = 'out.err.timezone'
   if (c.sendDays.length === 0) p.sendDays = 'out.err.days'
   if (!(c.spacingMinSec >= 0) || !(c.spacingMaxSec >= c.spacingMinSec)) p.spacing = 'out.err.spacing'
   if (c.maxPerRecipientDomainPerDay !== null && !(c.maxPerRecipientDomainPerDay >= 1)) p.maxPerRecipientDomainPerDay = 'out.err.limit'

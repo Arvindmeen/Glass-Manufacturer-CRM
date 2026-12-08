@@ -301,6 +301,7 @@ export const de: Record<TKey, string> = {
   'out.err.slugTaken': "Bereits von einem anderen Kunden verwendet",
   'out.err.domainTaken': "Diese Domain ist bereits erfasst",
   'out.err.time': "Beginn muss vor dem Ende liegen",
+  'out.err.timezone': "Unbekannte Zeitzone (z. B. Europe/Zurich)",
   'out.err.spacing': "Max. muss mindestens Min. sein",
   'out.err.rate': "Zwischen 0.1 und 100",
   'out.err.days': "Mindestens einen Tag wählen",

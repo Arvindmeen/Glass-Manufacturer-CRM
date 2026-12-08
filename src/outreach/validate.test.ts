@@ -29,6 +29,8 @@ describe('outreach validation', () => {
   it('accepts a valid client and rejects bad windows and taken slugs', () => {
     expect(validateClient(client(), [])).toEqual({})
     expect(validateClient(client({ sendStart: '18:00' }), []).sendWindow).toBe('out.err.time')
+    expect(validateClient(client({ timezone: 'Mars/Base' }), []).timezone).toBe('out.err.timezone')
+    expect(validateClient(client({ timezone: 'Europe/Berlin' }), []).timezone).toBeUndefined()
     expect(validateClient(client(), [client({ id: 'c2' })]).slug).toBe('out.err.slugTaken')
     expect(validateClient(client({ sendDays: [] }), []).sendDays).toBe('out.err.days')
     expect(validateClient(client({ spacingMaxSec: 10 }), []).spacing).toBe('out.err.spacing')

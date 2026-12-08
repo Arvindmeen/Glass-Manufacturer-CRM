@@ -166,6 +166,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
               <option key={z} value={z} />
             ))}
           </datalist>
+          <Err p={shown} k="timezone" />
         </Field>
         <div className="row">
           <Field label={t('out.f.spacingMin')}>
