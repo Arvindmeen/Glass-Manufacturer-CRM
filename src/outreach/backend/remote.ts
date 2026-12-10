@@ -25,6 +25,8 @@ export type Op =
   | { kind: 'insert'; entity: Entity; rows: object[] }
   | { kind: 'upsert'; entity: Entity; rows: object[] }
   | { kind: 'delete'; entity: Entity; ids: string[] }
+  /** Only the given columns of one row (see patch.ts: a teammate's other changes stay). */
+  | { kind: 'patch'; entity: Entity; id: string; fields: Record<string, unknown> }
   | { kind: 'secret'; clientId: string; key: string | null; provider?: 'resend' | 'resend_webhook' }
   /** Delete rows matching every column (tables without an id, e.g. suppressions). */
   | { kind: 'deleteMatch'; entity: Entity; match: Record<string, string> }
@@ -76,6 +78,16 @@ async function applyOne(op: Op) {
   if (op.kind === 'deleteBy') {
     const { error } = await sb.from(table).delete().eq(op.column, op.value)
     if (error) throw error
+    return
+  }
+  if (op.kind === 'patch') {
+    const { error, count } = await sb.from(table).update(op.fields, { count: 'exact' }).eq('id', op.id)
+    if (error) throw error
+    if (count === 0) {
+      // RLS skips rows this user may not change; a row deleted meanwhile is simply gone
+      const { data } = await sb.from(table).select('id').eq('id', op.id).limit(1)
+      if (data?.length) throw readOnly()
+    }
     return
   }
   if (op.kind === 'insert' || op.kind === 'upsert') {

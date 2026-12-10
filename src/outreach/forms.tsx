@@ -7,6 +7,7 @@ import { weekdayLabels } from './format'
 import type { OutreachClient, SendingDomain } from './types'
 import { blankClient, blankDomain, createClient, deleteClient, deleteDomain, getOutreach, isSlugTaken, saveClient, saveDomain, suggestSlug } from './store'
 import { errorText } from './errorText'
+import { mergeEdits } from './patch'
 import { toast } from '../components/uiHooks'
 import { isSubdomain, normalizeDomain, validateClient, validateDomain, type Problems } from './validate'
 
@@ -103,7 +104,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
           if (!ok || busy) return
           if (!isNew) {
             // two statements: inside `onSaved?.(…)` the save would be skipped when there is no onSaved
-            const saved = saveClient(candidate)
+            const saved = saveClient(mergeEdits(client, candidate, getOutreach().clients.find((x) => x.id === client.id)))
             onSaved?.(saved)
             return close()
           }
@@ -299,7 +300,7 @@ export function DomainForm({ clientId, domain, onClose }: { clientId: string; do
           e.preventDefault()
           setSubmitted(true)
           if (!ok) return
-          saveDomain(d)
+          saveDomain(domain ? mergeEdits(domain, d, getOutreach().domains.find((x) => x.id === domain.id)) : d)
           close()
         }}
       >

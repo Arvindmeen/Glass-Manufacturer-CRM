@@ -6,6 +6,7 @@ import { normalizeDomain, slugify } from './validate'
 import { deleteSecret, readSecret } from './secretBox'
 import { applyOps, loadRemote, type Op } from './backend/remote'
 import { rawError } from './errorText'
+import { toPatches } from './patch'
 
 /*
  * Store for the outreach module. Two modes, same API for the screens:
@@ -125,9 +126,11 @@ function syncFailed(err: unknown) {
 }
 
 function commit(next: OutreachDB, ops: Op[] = []) {
+  const before = snap.db
   snap = { rev: snap.rev + 1, db: next }
   if (isRemote()) {
-    if (ops.length) applyOps(ops).catch(syncFailed)
+    const writes = toPatches(before, ops)
+    if (writes.length) applyOps(writes).catch(syncFailed)
     writeCache()
   } else {
     try {
