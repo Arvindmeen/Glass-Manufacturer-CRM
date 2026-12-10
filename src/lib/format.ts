@@ -1,6 +1,8 @@
 export function formatDate(iso: string, locale: string, opts: Intl.DateTimeFormatOptions = {}) {
   if (!iso) return ''
   const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
+  // A damaged date shows as typed instead of "Invalid Date".
+  if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', ...opts })
 }
 

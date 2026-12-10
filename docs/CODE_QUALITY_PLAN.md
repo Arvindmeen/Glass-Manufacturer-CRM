@@ -5,7 +5,7 @@ One phase per request. Every phase keeps screens and flows as they are, runs `np
 | Phase | Area | Status |
 |---|---|---|
 | 1 | Safety net: strict types everywhere, tests and server routes type-checked, zero lint warnings, one `npm run check` | ✅ done (2026-12-10) |
-| 2 | Core logic (`src/lib`, `src/store`): AI pipeline, voice commands, local data store, validation; error handling and edge cases | next |
+| 2 | Core logic (`src/lib`, `src/store`): AI pipeline, voice commands, local data store, validation; error handling and edge cases | ✅ done (2026-12-10) |
 | 3 | CRM screens (`src/pages`, `src/components`): state handling, effects, forms, accessibility, very large components split up | |
 | 4 | Outreach app (`src/outreach`): store sync, offline/retry, conflicts, large pages split up | |
 | 5 | Backend (`supabase/functions`, migrations, `api/`): Deno type check, input validation, retries, idempotency, logging | |
@@ -44,4 +44,32 @@ One phase per request. Every phase keeps screens and flows as they are, runs `np
   - route planner, token parsing and campaign-planning edge cases.
 - Tests: 147 before, 159 after.
 
+**Follow-up fix:** the Phase 1 commit failed its GitHub check and its Vercel deploy. The fake key in the new route test looked like a real key to the secret scanner. The key is now built at runtime, and the pre-commit secret check is switched on in this working copy (`git config core.hooksPath .githooks`). The live site kept running the previous version in the meantime.
+
 **Note:** shared outreach code in `supabase/functions/_shared` was only made type-safe; behaviour is the same. The live edge functions keep running the previous, equivalent code until their next deploy.
+
+## Phase 2 — what changed
+
+**Potential data loss fixed (local data store, `store/db.ts`)**
+- Data too big for the browser's localStorage (e.g. with photos) is kept only in IndexedDB. If a phone needed more than 1.5 s to open IndexedDB, the app started on demo data and immediately wrote that demo data over the real copy.
+  - The app now waits up to 10 s when it knows the data is only in IndexedDB.
+  - If the copy arrives even later, it is taken over.
+  - Nothing is written to IndexedDB unless it was read successfully.
+- A damaged local copy now falls back to the IndexedDB copy instead of to demo data.
+- Proven with new tests that simulate slow, failing and damaged storage. The old code fails 3 of them.
+
+**Crashes and wrong results fixed**
+- **Settings:** a damaged settings entry (`null`, a list, broken JSON) crashed the app on start (blank page). It is now ignored.
+- **Translation memory:** a user text such as `constructor`, `toString` or `__proto__` was looked up as a built-in JavaScript property, which corrupted translations. Damaged memory crashed. Both are fixed.
+- **Voice "add note":** it crashed when the person had been deleted in the meantime.
+- **AI answers:** valid JSON that is not an object (`null`, a list) is now reported as "unclear answer" instead of "offline".
+- **AI through the server:** when the sign-in has expired (401) or the server has no key (503), the device key is used if there is one. Before, the user saw a misleading "wrong API key" message.
+- **Dates:** a damaged date is shown as typed instead of "Invalid Date".
+- **Photos:** compression no longer crashes on devices without canvas support, and always frees the decoded image.
+
+**AI requests stay within limits** (`lib/promptBudget.ts`)
+- The CRM data sent with each question or voice command was unlimited, so a growing CRM would eventually exceed the model's or the server's limits.
+- Each section now has a budget of about 8k tokens. The companies and people the question names are always included, and the model is told when a list is partial.
+- Open tasks are listed first for voice commands, because those are the ones a command changes.
+
+**Tests:** 159 before, 168 after (storage start-up, settings, size budget, translation memory, dates).

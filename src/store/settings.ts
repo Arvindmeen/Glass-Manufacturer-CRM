@@ -21,7 +21,9 @@ let stored: Stored = {}
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) stored = JSON.parse(raw) as Stored
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    // Anything but an object (a damaged or hand-edited entry) is ignored instead of crashing the app.
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) stored = parsed as Stored
   } catch {
     // ignore
   }

@@ -1,5 +1,6 @@
 import { chatJSON } from './openai'
 import { distance } from './distance'
+import { fitLines } from './promptBudget'
 import { normalize, todayISO } from './format'
 import {
   appendNotes,
@@ -182,20 +183,23 @@ function pick<K extends string>(raw: unknown, keys: readonly K[], current?: obje
 const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
 function context(db: DB) {
-  const companies = db.companies.map((c) => `${c.id} | ${c.name} | ${c.city} | ${c.industry}`).join('\n')
-  const people = db.people
-    .map((p) => `${p.id} | ${fullName(p)} | ${p.role} | companies: ${p.companyIds.join(',')}`)
-    .join('\n')
-  const tasks = db.tasks
-    .map((t) => `${t.id} | ${t.status} | ${t.title} | due ${t.due || '-'} | company ${t.companyId ?? '-'} | person ${t.personId ?? '-'}`)
-    .join('\n')
+  // Each list has a size budget (promptBudget) so a large CRM never breaks the request.
+  const list = (lines: string[]) => fitLines(lines).join('\n')
+  const companies = list(db.companies.map((c) => `${c.id} | ${c.name} | ${c.city} | ${c.industry}`))
+  const people = list(db.people.map((p) => `${p.id} | ${fullName(p)} | ${p.role} | companies: ${p.companyIds.join(',')}`))
+  // Open tasks first: they are the ones a voice command changes.
+  const tasks = list(
+    [...db.tasks]
+      .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done'))
+      .map((t) => `${t.id} | ${t.status} | ${t.title} | due ${t.due || '-'} | company ${t.companyId ?? '-'} | person ${t.personId ?? '-'}`),
+  )
   const meetings = [...db.meetings]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 20)
     .map((m) => `${m.date} | companies ${m.companyIds.join(',')} | people ${m.personIds.join(',')} | ${m.title}: ${m.summary}`)
     .join('\n')
-  const knowledge = db.knowledge.map((k) => `${k.id} | ${k.section} | ${k.title} | ${k.product} | ${k.summary}`).join('\n')
-  const emails = db.emails.map((e) => `${e.id} | ${e.fromName} | ${e.subject}${e.isQuote ? ' | quote request' : ''}`).join('\n')
+  const knowledge = list(db.knowledge.map((k) => `${k.id} | ${k.section} | ${k.title} | ${k.product} | ${k.summary}`))
+  const emails = list(db.emails.map((e) => `${e.id} | ${e.fromName} | ${e.subject}${e.isQuote ? ' | quote request' : ''}`))
   return { companies, people, tasks, meetings, knowledge, emails }
 }
 
@@ -704,7 +708,9 @@ export function applyProposals(items: ReviewItem[], label: (kind: ProposalKind) 
       if (!target) continue
       const isCompany = db.companies.some((c) => c.id === target)
       appendNotes(isCompany ? 'companies' : 'people', target, p.text)
-      const name = isCompany ? db.companies.find((c) => c.id === target)?.name : fullName(db.people.find((x) => x.id === target)!)
+      const person = isCompany ? undefined : db.people.find((x) => x.id === target)
+      if (!isCompany && !person) continue // the record was deleted meanwhile
+      const name = isCompany ? db.companies.find((c) => c.id === target)?.name : person && fullName(person)
       step(p.kind, name ?? '', `/${isCompany ? 'companies' : 'people'}/${target}`, [`${target}:notes`])
     } else if (p.kind === 'create_knowledge') {
       const k = saveKnowledge({ id: uid(), section: p.section, title: p.title, product: p.product, summary: p.summary, steps: p.steps, tags: p.tags, createdAt: new Date().toISOString() })

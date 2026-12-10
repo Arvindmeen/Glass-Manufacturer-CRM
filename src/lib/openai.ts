@@ -21,7 +21,8 @@ function requireKey() {
 /** The server is preferred, so the browser key is not used when the server can do it. */
 async function aiFetch(op: 'chat' | 'transcribe', path: string, init: RequestInit & { headers?: Record<string, string> }) {
   const viaServer = await serverAIFetch(op, init)
-  if (viaServer) return viaServer
+  // Session expired (401) or AI switched off on the server (503): use the device key if there is one.
+  if (viaServer && !((viaServer.status === 401 || viaServer.status === 503) && vaultStatus().hasKey)) return viaServer
   return vaultFetch(`${BASE}${path}`, init)
 }
 
@@ -155,5 +156,8 @@ export async function chatJSON<T>(system: string, user: string): Promise<T> {
     ],
     { json: true },
   )
-  return JSON.parse(text) as T
+  const parsed: unknown = JSON.parse(text)
+  // Valid JSON that is not an object ("null", a list, a number) is just as unusable as invalid JSON.
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new SyntaxError('expected a JSON object')
+  return parsed as T
 }

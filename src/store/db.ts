@@ -104,41 +104,59 @@ const storedRev = () => {
   }
 }
 
-const readIDB = () =>
+type Saved = { rev: number; db: DB }
+/** The copy in IndexedDB: undefined when there is none, 'error' when it could not be read. */
+const readIDB = (): Promise<Saved | undefined | 'error'> =>
   getIDB()
     .then(
       (d) =>
-        new Promise<{ rev: number; db: DB } | undefined>((resolve, reject) => {
+        new Promise<Saved | undefined>((resolve, reject) => {
           const req = d.transaction(IDB_STORE).objectStore(IDB_STORE).get(IDB_ID)
-          req.onsuccess = () => resolve(req.result as { rev: number; db: DB } | undefined)
+          req.onsuccess = () => {
+            const v = req.result as Partial<Saved> | undefined
+            resolve(v && typeof v === 'object' && typeof v.rev === 'number' ? (v as Saved) : undefined)
+          }
           req.onerror = () => reject(req.error)
         }),
     )
-    .catch(() => undefined)
+    .catch(() => 'error' as const)
+
+/** Take a saved copy if it is newer than what this tab shows. */
+function adopt(saved: Saved | undefined | 'error') {
+  if (!saved || saved === 'error' || saved.rev <= rev) return false
+  rev = saved.rev
+  state = normalizeDB(saved.db)
+  emit()
+  return true
+}
 
 /** Take over a newer copy saved by another tab (e.g. this tab was in the background or frozen). */
 async function resync() {
   if (storedRev() <= rev) return
   const fromLocal = loadLocal()
-  const saved = fromLocal && fromLocal.rev > rev ? fromLocal : await readIDB()
-  if (saved && saved.rev > rev) {
-    rev = saved.rev
-    state = 'db' in saved ? normalizeDB(saved.db) : state
+  if (fromLocal && fromLocal.rev > rev) {
+    rev = fromLocal.rev
+    state = fromLocal.db
     emit()
-  }
+  } else adopt(await readIDB())
 }
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void resync())
 window.addEventListener('pageshow', () => void resync())
 
-/** Load the newest saved copy before the first render. Never throws, never waits longer than ~1.5 s. */
+/**
+ * Load the newest saved copy before the first render. Never throws.
+ * Waits ~1.5 s for IndexedDB, or up to 10 s when the data is known to be only there (too big for
+ * localStorage, or the local copy is damaged): starting on demo data then could save it over the real data.
+ */
 export async function initDB() {
-  const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), 1500))
-  const saved = await Promise.race([readIDB(), timeout])
-  if (saved && saved.rev > rev) {
-    rev = saved.rev
-    state = normalizeDB(saved.db)
-    emit()
-  } else if (!saved || saved.rev < rev) {
+  const dataOnlyInIDB = storedRev() > rev
+  const reading = readIDB()
+  const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), dataOnlyInIDB ? 10_000 : 1500))
+  const saved = await Promise.race([reading, timeout])
+  if (saved === 'timeout') {
+    // Still loading: take the copy when it arrives (if nothing newer was saved meanwhile).
+    void reading.then(adopt)
+  } else if (!adopt(saved) && saved !== 'error' && (!saved || saved.rev < rev)) {
     writeIDB(state, rev) // first run or localStorage is newer: bring IndexedDB up to date
   }
   // Ask the browser not to evict the data under storage pressure.

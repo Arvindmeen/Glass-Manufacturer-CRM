@@ -12,14 +12,25 @@ import { aiAvailable, translateTexts } from './openai'
 const KEY = 'glasscrm:i18n:v1'
 type Memory = Record<Lang, Record<string, string>>
 
+/**
+ * A dictionary without a prototype: user texts are its keys, and a text such as "constructor",
+ * "toString" or "__proto__" must be an ordinary entry, never an inherited property.
+ */
+export function dictionary(from: unknown): Record<string, string> {
+  const out = Object.create(null) as Record<string, string>
+  if (from && typeof from === 'object' && !Array.isArray(from))
+    for (const [k, v] of Object.entries(from)) if (typeof v === 'string') out[k] = v
+  return out
+}
+
 function load(): Memory {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Memory | null
-    if (v && typeof v.en === 'object' && typeof v.de === 'object') return v
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Record<Lang, unknown>> | null
+    if (v && typeof v === 'object') return { en: dictionary(v.en), de: dictionary(v.de) }
   } catch {
     // start fresh
   }
-  return { en: {}, de: {} }
+  return { en: dictionary(null), de: dictionary(null) }
 }
 
 function save(m: Memory) {

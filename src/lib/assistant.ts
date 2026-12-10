@@ -2,6 +2,7 @@ import { chat, type ChatMessage } from './openai'
 import { normalize, todayISO } from './format'
 import { fullName, getDB } from '../store/db'
 import { distance } from './distance'
+import { fitLines } from './promptBudget'
 import type { DB } from '../types'
 
 const STOP = new Set(
@@ -120,27 +121,40 @@ function context(question: string) {
     const p = db.people.find((x) => x.id === id)
     return p ? fullName(p) : ''
   }
+  // Each section has a size budget (promptBudget); records the question names are always included.
   const lines: string[] = []
   lines.push('## Knowledge base')
-  for (const k of db.knowledge) {
-    lines.push(`### ${k.title} [${k.section}] — ${k.product}`, k.summary)
-    k.steps.forEach((s, i) => lines.push(`${i + 1}. ${s.text}`))
-  }
+  lines.push(...fitLines(db.knowledge.map((k) => [`### ${k.title} [${k.section}] — ${k.product}`, k.summary, ...k.steps.map((s, i) => `${i + 1}. ${s.text}`)].join('\n'))))
   lines.push('## Companies')
-  for (const c of db.companies) {
-    const details = companyNamed.has(c.id) ? ` | ${c.street}, ${c.zip} ${c.city} | ${c.phone} | ${c.email}` : ` | ${c.city}`
-    lines.push(`- ${c.name} | ${c.industry}${details}${c.notes ? ` | notes: ${c.notes}` : ''}`)
-  }
+  lines.push(
+    ...fitLines(
+      db.companies.map((c) => {
+        const keep = companyNamed.has(c.id)
+        const details = keep ? ` | ${c.street}, ${c.zip} ${c.city} | ${c.phone} | ${c.email}` : ` | ${c.city}`
+        return { keep, text: `- ${c.name} | ${c.industry}${details}${c.notes ? ` | notes: ${c.notes}` : ''}` }
+      }),
+    ),
+  )
   lines.push('## People')
-  for (const p of db.people) {
-    const details = personNamed(p) ? ` | ${p.phone} | ${p.email}` : ''
-    lines.push(`- ${fullName(p)} | ${p.role} | ${p.companyIds.map(company).join(', ')}${details}${p.notes ? ` | notes: ${p.notes}` : ''}`)
-  }
+  lines.push(
+    ...fitLines(
+      db.people.map((p) => {
+        const keep = personNamed(p)
+        const details = keep ? ` | ${p.phone} | ${p.email}` : ''
+        return { keep, text: `- ${fullName(p)} | ${p.role} | ${p.companyIds.map(company).join(', ')}${details}${p.notes ? ` | notes: ${p.notes}` : ''}` }
+      }),
+    ),
+  )
   lines.push('## Tasks')
-  for (const t of db.tasks) lines.push(`- [${t.status}] ${t.title} | due ${t.due || '-'} | ${company(t.companyId)} | ${person(t.personId)}`)
-  lines.push('## Meetings')
-  for (const m of [...db.meetings].sort((a, b) => b.date.localeCompare(a.date)))
-    lines.push(`- ${m.date} | ${m.companyIds.map(company).join(', ')} | ${m.personIds.map(person).join(', ')} | ${m.title}: ${m.summary}`)
+  lines.push(...fitLines(db.tasks.map((t) => `- [${t.status}] ${t.title} | due ${t.due || '-'} | ${company(t.companyId)} | ${person(t.personId)}`)))
+  lines.push('## Meetings (newest first)')
+  lines.push(
+    ...fitLines(
+      [...db.meetings]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((m) => `- ${m.date} | ${m.companyIds.map(company).join(', ')} | ${m.personIds.map(person).join(', ')} | ${m.title}: ${m.summary}`),
+    ),
+  )
   lines.push('## Name search for this question (fuzzy: typos, partial names)')
   lines.push(`- people: ${fuzzyHits.people.map((p) => `${fullName(p)} (${p.role}, ${p.companyIds.map(company).join(', ')})`).join('; ') || 'none'}`)
   lines.push(`- companies: ${fuzzyHits.companies.map((c) => `${c.name} (${c.city})`).join('; ') || 'none'}`)

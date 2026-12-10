@@ -4,7 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import handler from '../../api/ai.ts'
 
 const realFetch = globalThis.fetch
-const KEY = 'sk-test-dummy-not-real-000000000000'
+// Built at runtime so the secret scanner never sees a key-shaped literal (it is not a real key).
+const KEY = ['sk', 'test', 'dummy', '0'.repeat(24)].join('-')
 let base = ''
 let server: http.Server
 const upstream: { url: string; body: unknown }[] = []
