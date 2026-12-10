@@ -464,7 +464,7 @@ export const en = {
   'out.sync.reload': "Reload from database",
   'out.sync.signOut': "Sign out",
   'out.sync.failed': "Not saved to the database: {msg}",
-  'out.sync.readOnly': "You can only view this client, so the change was not saved.",
+  'out.sync.readOnly': "Your role on this client does not allow this change, so it was not saved. Viewers cannot change anything; only owners can delete the client or manage the team.",
   'out.sync.loadFailed': "Could not load data from Supabase: {msg}",
   'out.sync.migrationsHint': "Are the SQL migrations in supabase/migrations applied to this project?",
   'out.sync.retry': "Try again",

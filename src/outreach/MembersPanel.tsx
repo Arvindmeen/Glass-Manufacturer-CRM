@@ -5,7 +5,7 @@ import { toast } from '../components/uiHooks'
 import { addMember, listMembers, removeMember, setMemberRole, type Member, type MemberRole } from './backend/members'
 import { fnErrorText } from './backend/functions'
 import { errorText } from './errorText'
-import { reloadRemote } from './store'
+import { reloadRemote, SYNC_ERROR } from './store'
 
 const ROLES: MemberRole[] = ['owner', 'editor', 'viewer']
 
@@ -27,7 +27,16 @@ export function MembersPanel({ clientId }: { clientId: string }) {
       })
       .catch((e: unknown) => setFailed(errorText(t, e)))
   }, [clientId, t])
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+    // roles may change in another place: refresh when coming back and after a refused change
+    window.addEventListener('focus', load)
+    window.addEventListener(SYNC_ERROR, load)
+    return () => {
+      window.removeEventListener('focus', load)
+      window.removeEventListener(SYNC_ERROR, load)
+    }
+  }, [load])
 
   const owner = members?.some((m) => m.isMe && m.role === 'owner') ?? false
   const trimmed = email.trim().toLowerCase()

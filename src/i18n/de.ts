@@ -453,7 +453,7 @@ export const de: Record<TKey, string> = {
   'out.sync.reload': "Aus Datenbank neu laden",
   'out.sync.signOut': "Abmelden",
   'out.sync.failed': "Nicht in der Datenbank gespeichert: {msg}",
-  'out.sync.readOnly': "Sie können diesen Kunden nur ansehen, die Änderung wurde nicht gespeichert.",
+  'out.sync.readOnly': "Ihre Rolle bei diesem Kunden erlaubt diese Änderung nicht, sie wurde nicht gespeichert. Leser können nichts ändern; nur Inhaber können den Kunden löschen oder das Team verwalten.",
   'out.sync.loadFailed': "Daten konnten nicht aus Supabase geladen werden: {msg}",
   'out.sync.migrationsHint': "Sind die SQL-Migrationen aus supabase/migrations in diesem Projekt ausgeführt?",
   'out.sync.retry': "Erneut versuchen",
