@@ -167,7 +167,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (method !== 'POST') return fail(res, 405, 'Method Not Allowed')
   // Only this site may call it (browsers always send Origin on POST).
   const origin = req.headers.origin
-  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim()
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0]?.trim()
   if (origin && host && URL.canParse(origin) && new URL(origin).host !== host) return fail(res, 403, 'Forbidden')
   if (!openaiKey()) return fail(res, 503, 'AI is not configured on the server')
   try {

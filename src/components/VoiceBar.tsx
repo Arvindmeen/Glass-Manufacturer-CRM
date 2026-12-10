@@ -76,7 +76,7 @@ export function VoiceBar({
       const x0 = (w - total) / 2
       for (let i = 0; i < n; i++) {
         // Processing: a travelling wave instead of the recorded history.
-        const lv = mode === 'recording' ? levels[i] : 0.2 + 0.18 * (1 + Math.sin(now / 160 - i * 0.45))
+        const lv = mode === 'recording' ? (levels[i] ?? 0) : 0.2 + 0.18 * (1 + Math.sin(now / 160 - i * 0.45))
         const bh = Math.max(bar, lv * (h - 4))
         ctx.globalAlpha = mode === 'recording' ? 0.35 + 0.65 * (i / n) : 0.55
         const x = x0 + i * (bar + gap)

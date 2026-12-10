@@ -2,7 +2,8 @@ import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } f
 import { Outlet } from 'react-router-dom'
 import { Cloud, HardDrive, LogOut, RefreshCw, Upload } from 'lucide-react'
 import { useT } from '../i18n'
-import { Field, toast } from '../components/ui'
+import { Field } from '../components/ui'
+import { toast } from '../components/uiHooks'
 import { getAuth, sendMagicLink, signInWithPassword, signOut, signUp, startAuth, subscribeAuth, supabaseConfigured } from './backend/supabase'
 import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, SYNC_READ_ONLY, uploadLocalToRemote, useStoreStatus } from './store'
 

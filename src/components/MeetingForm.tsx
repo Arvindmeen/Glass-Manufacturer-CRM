@@ -4,7 +4,8 @@ import { blankMeeting, deleteMeeting, fullName, saveMeeting, useDB } from '../st
 import type { Meeting } from '../types'
 import { DatePicker, RemovableChip, Select, ToggleChips } from './Dropdown'
 import { companyOptions, personOptions } from './options'
-import { Field, Sheet, useClosing } from './ui'
+import { Field, Sheet } from './ui'
+import { useClosing } from './uiHooks'
 
 export function MeetingForm({
   meeting,

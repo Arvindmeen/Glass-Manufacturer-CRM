@@ -28,7 +28,7 @@ export function zonedParts(at: Date, timeZone: string): ZonedParts {
   const year = Number(p.year), month = Number(p.month), day = Number(p.day)
   return {
     year, month, day,
-    weekday: WEEKDAYS[p.weekday] ?? 1,
+    weekday: WEEKDAYS[p.weekday ?? ''] ?? 1,
     minutes: Number(p.hour) * 60 + Number(p.minute),
     ymd: `${p.year}-${p.month}-${p.day}`,
   }
@@ -186,8 +186,8 @@ export function planRecipients(input: {
     if (isBlocked(input.suppressed, email)) { skip('suppressed'); continue }
     if (input.blocked && isBlocked(input.blocked, email)) { skip('blocked'); continue }
     if (!input.allowRepeat && input.contacted.has(email)) { skip('already_contacted'); continue }
-    if (input.templateIds.length === 0) { skip('missing:template'); continue }
     const templateId = input.templateIds[n % input.templateIds.length]
+    if (!templateId) { skip('missing:template'); continue }
     const missing = input.missingFor(lead, templateId)
     if (missing.length) { skip(`missing:${missing.join(',')}`); continue }
     out.push({ lead, email, templateId, status: 'queued', skipReason: '' })
@@ -197,6 +197,6 @@ export function planRecipients(input: {
 }
 
 /** Short code of a skip reason ("missing:company.name" → "missing"). */
-export const skipCode = (reason: string) => reason.split(':')[0]
+export const skipCode = (reason: string) => reason.split(':', 1)[0] ?? ''
 
 export const canEditCampaign = (c: Pick<Campaign, 'status'>) => c.status === 'draft'

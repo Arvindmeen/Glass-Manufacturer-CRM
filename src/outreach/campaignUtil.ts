@@ -15,7 +15,7 @@ const REASONS = ['no_email', 'duplicate', 'suppressed', 'blocked', 'already_cont
 
 /** "missing:company.name,contact.name" → readable text. */
 export function skipText(t: (k: TKey, v?: Record<string, string | number>) => string, reason: string) {
-  const [code, rest = ''] = reason.split(/:(.*)/s)
+  const [code = '', rest = ''] = reason.split(/:(.*)/s)
   if ((REASONS as readonly string[]).includes(code)) return t(`out.skip.${code as (typeof REASONS)[number]}`, { list: rest.replace(/,/g, ', ') })
   return reason
 }
@@ -24,7 +24,7 @@ const PAUSES = ['footer_incomplete', 'no_provider_key', 'no_active_domain', 'cli
 
 export function pauseText(t: (k: TKey, v?: Record<string, string | number>) => string, reason: string) {
   if (!reason) return t('out.pause.manual')
-  const [code, rest = ''] = reason.split(/:\s?(.*)/s)
+  const [code = '', rest = ''] = reason.split(/:\s?(.*)/s)
   if ((PAUSES as readonly string[]).includes(code)) return t(`out.pause.${code as (typeof PAUSES)[number]}`, { message: rest })
   return reason
 }

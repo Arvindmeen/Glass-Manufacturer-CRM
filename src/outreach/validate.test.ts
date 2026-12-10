@@ -6,7 +6,7 @@ const client = (o: Partial<OutreachClient> = {}): OutreachClient => ({
   id: 'c1', name: 'Acme', slug: 'acme', companyName: '', companyAddress: '', website: '', timezone: 'Europe/Zurich',
   sendDays: [1, 2, 3, 4, 5], sendStart: '08:00', sendEnd: '17:00', spacingMinSec: 60, spacingMaxSec: 240,
   maxPerRecipientDomainPerDay: null, bouncePauseRate: 0.05, complaintPauseRate: 0.003, allowRepeatContact: false,
-  archived: false, createdAt: '', updatedAt: '', ...o,
+  archived: false, trackClicks: false, createdAt: '', updatedAt: '', ...o,
 })
 const domain = (o: Partial<SendingDomain> = {}): SendingDomain => ({
   id: 'd1', clientId: 'c1', domain: 'mail.acme.ch', fromName: 'Acme', fromEmail: 'hello@mail.acme.ch', replyTo: '', receiveReplies: false, forwardTo: '',

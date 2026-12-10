@@ -26,13 +26,12 @@ const ADDR_RE = /\br-([0-9a-f]{32})-([0-9a-f]{16})@([a-z0-9.-]+)/gi
 /** The message id named by the first valid reply address in the list (To, Cc, Received-for). */
 export async function findReplyToken(secret: string, addresses: string[]): Promise<{ messageId: string; host: string } | null> {
   for (const a of addresses) {
-    for (const m of a.toLowerCase().matchAll(ADDR_RE)) {
-      const expected = await sigHex(secret, m[1])
+    for (const [, h = '', sig = '', host = ''] of a.toLowerCase().matchAll(ADDR_RE)) {
+      const expected = await sigHex(secret, h)
       let diff = 0
-      for (let i = 0; i < SIG_HEX; i++) diff |= expected.charCodeAt(i) ^ m[2].charCodeAt(i)
+      for (let i = 0; i < SIG_HEX; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i)
       if (diff !== 0) continue
-      const h = m[1]
-      return { messageId: `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`, host: m[3] }
+      return { messageId: `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`, host }
     }
   }
   return null
@@ -41,7 +40,7 @@ export async function findReplyToken(secret: string, addresses: string[]): Promi
 /** "Name <a@b.ch>" or "a@b.ch" → parts. */
 export function parseAddress(v: string): { name: string; email: string } {
   const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(v)
-  if (m) return { name: m[1].trim(), email: m[2].trim().toLowerCase() }
+  if (m) return { name: (m[1] ?? '').trim(), email: (m[2] ?? '').trim().toLowerCase() }
   return { name: '', email: v.trim().toLowerCase() }
 }
 

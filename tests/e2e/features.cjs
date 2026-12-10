@@ -58,7 +58,6 @@ const ROUTES = ['/companies', '/companies?view=map', '/companies/c1', '/people',
   await p.locator('.sheet input.input').nth(0).fill('Audit Glas AG')
   await p.locator('.sheet input.input').nth(4).fill('Thun')
   await p.click('.sheet-foot >> text=Save'); await p.waitForURL(/companies\/[0-9a-f-]{36}/)
-  const auditCompanyId = p.url().split('/').pop()
   await p.reload(); await p.waitForTimeout(300)
   rec('F-04 company created and survives reload', (await p.locator('h1').innerText()).includes('Audit Glas AG'))
   let d = await db()

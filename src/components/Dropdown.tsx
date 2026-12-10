@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react'
 import { useLocale, useT } from '../i18n'
 import { formatDate, localISO, matches, todayISO } from '../lib/format'
-import { isPhone, useClosing } from './ui'
+import { isPhone, useClosing } from './uiHooks'
 
 /* ---------- shared panel: popover on desktop, bottom sheet on phones ---------- */
 
@@ -276,7 +276,7 @@ export function Select({
 /* ---------- DatePicker ---------- */
 
 const parse = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number)
+  const [y = NaN, m = 1, d = 1] = iso.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)

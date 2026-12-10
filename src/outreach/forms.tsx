@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useLocale, useT, type TKey } from '../i18n'
-import { Field, Sheet, useClosing } from '../components/ui'
+import { Field, Sheet } from '../components/ui'
+import { useClosing } from '../components/uiHooks'
 import { ToggleChips } from '../components/Dropdown'
 import { weekdayLabels } from './format'
 import type { OutreachClient, SendingDomain } from './types'

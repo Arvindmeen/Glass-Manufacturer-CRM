@@ -31,12 +31,13 @@ async function sign(secret: string, payload: string) {
 async function verify(secret: string, token: string): Promise<string | null> {
   const m = /^([A-Za-z0-9_-]{1,200})\.([A-Za-z0-9_-]{22})$/.exec(token)
   if (!m) return null
-  const expected = b64url(await hmac(secret, m[1])).slice(0, SIG_LEN)
+  const [, payload = '', sig = ''] = m
+  const expected = b64url(await hmac(secret, payload)).slice(0, SIG_LEN)
   let diff = 0
-  for (let i = 0; i < SIG_LEN; i++) diff |= expected.charCodeAt(i) ^ m[2].charCodeAt(i)
+  for (let i = 0; i < SIG_LEN; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i)
   if (diff !== 0) return null
   try {
-    return new TextDecoder().decode(fromB64url(m[1]))
+    return new TextDecoder().decode(fromB64url(payload))
   } catch {
     return null
   }
@@ -49,12 +50,12 @@ export const clickToken = (secret: string, messageId: string, index: number) => 
 
 export async function readUnsubscribeToken(secret: string, token: string): Promise<{ messageId: string } | null> {
   const p = await verify(secret, token)
-  const m = p ? /^u:(.+)$/.exec(p) : null
-  return m && UUID.test(m[1]) ? { messageId: m[1] } : null
+  const id = p ? /^u:(.+)$/.exec(p)?.[1] : undefined
+  return id && UUID.test(id) ? { messageId: id } : null
 }
 
 export async function readClickToken(secret: string, token: string): Promise<{ messageId: string; index: number } | null> {
   const p = await verify(secret, token)
-  const m = p ? /^c:(.+):(\d{1,4})$/.exec(p) : null
-  return m && UUID.test(m[1]) ? { messageId: m[1], index: Number(m[2]) } : null
+  const [, id, index] = (p ? /^c:(.+):(\d{1,4})$/.exec(p) : null) ?? []
+  return id && index && UUID.test(id) ? { messageId: id, index: Number(index) } : null
 }

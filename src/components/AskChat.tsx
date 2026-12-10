@@ -6,16 +6,12 @@ import { ask, clarify, type Choice } from '../lib/assistant'
 import { getDB } from '../store/db'
 import { checkInput, GuardError } from '../lib/guard'
 import type { ChatMessage } from '../lib/openai'
-import { Sheet, useClosing } from './ui'
+import { Sheet } from './ui'
+import { useClosing } from './uiHooks'
+import { openChat } from '../lib/chatEvents'
 
 /* The Ask chat lives in the layout, so every page can open it and the conversation survives navigation. */
 
-const OPEN = 'glasscrm:open-chat'
-export const openChat = () => window.dispatchEvent(new Event(OPEN))
-export function onOpenChat(fn: () => void) {
-  window.addEventListener(OPEN, fn)
-  return () => window.removeEventListener(OPEN, fn)
-}
 
 /** Ask button shown next to every page's "+" button. */
 export function AskButton() {
@@ -61,6 +57,8 @@ export function ChatSheet({ onClose }: { onClose: () => void }) {
       // storage blocked: keep in memory
     }
     body.current?.scrollTo({ top: body.current.scrollHeight, behavior: 'smooth' })
+    // `busy` too: the "thinking" row appears and disappears at the bottom.
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [messages, busy])
 
   /** What the model sees: real questions (clarified ones with the chosen name) and its answers. */

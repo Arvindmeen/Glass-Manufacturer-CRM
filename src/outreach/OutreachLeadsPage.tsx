@@ -3,7 +3,8 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Download, MailX, Plus, Trash2, Upload } from 'lucide-react'
 import { useT } from '../i18n'
 import { matches } from '../lib/format'
-import { PageHead, SearchInput, useSearchQuery } from '../components/ui'
+import { PageHead, SearchInput } from '../components/ui'
+import { useSearchQuery } from '../components/uiHooks'
 import { Select } from '../components/Dropdown'
 import type { Lead } from './types'
 import { deleteLeads, useOutreach } from './store'
@@ -13,6 +14,9 @@ import { ImportSheet, LeadForm } from './leadForms'
 const PAGE = 200
 
 /** /outreach/clients/:id/leads: one client's leads with search, filters, import and export. */
+/** Distinct non-empty values as sorted dropdown options. */
+const opts = (values: string[]) => [...new Set(values.filter(Boolean))].sort().map((v) => ({ value: v, label: v }))
+
 export function OutreachLeadsPage() {
   const { id } = useParams()
   const t = useT()
@@ -29,7 +33,6 @@ export function OutreachLeadsPage() {
 
   const client = clients.find((c) => c.id === id)
   const leads = useMemo(() => allLeads.filter((l) => l.clientId === id), [allLeads, id])
-  const opts = (values: string[]) => [...new Set(values.filter(Boolean))].sort().map((v) => ({ value: v, label: v }))
   const cantonOpts = useMemo(() => opts(leads.map((l) => l.canton)), [leads])
   const sourceOpts = useMemo(() => opts(leads.map((l) => l.source)), [leads])
   const tagOpts = useMemo(() => opts(leads.flatMap((l) => l.tags)), [leads])

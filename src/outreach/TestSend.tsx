@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { AlertTriangle, Send } from 'lucide-react'
 import { useT } from '../i18n'
-import { toast } from '../components/ui'
+import { toast } from '../components/uiHooks'
 import { Select } from '../components/Dropdown'
 import { useStoreStatus } from './store'
 import { getAuth, subscribeAuth } from './backend/supabase'

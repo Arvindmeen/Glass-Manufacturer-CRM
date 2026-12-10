@@ -358,7 +358,7 @@ export function seedTexts(): Record<string, { en: SeedText; de: SeedText }> {
     [...companies, ...people, ...meetings, ...tasks, ...knowledge, ...emails].map((r) => [r.id, r as unknown as Record<string, unknown>]),
   )
   return Object.fromEntries(
-    Object.entries(DE).map(([id, de]) => [id, { en: Object.fromEntries(Object.keys(de).map((k) => [k, base[id][k] as SeedText[string]])), de }]),
+    Object.entries(DE).map(([id, de]) => [id, { en: Object.fromEntries(Object.keys(de).map((k) => [k, base[id]?.[k] as SeedText[string]])), de }]),
   )
 }
 

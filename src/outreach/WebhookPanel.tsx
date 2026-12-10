@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Copy } from 'lucide-react'
 import { useT } from '../i18n'
-import { toast } from '../components/ui'
+import { toast } from '../components/uiHooks'
 import { setWebhookSecret, useOutreach } from './store'
 import { WEBHOOK_SECRET_RE } from '../../supabase/functions/_shared/outreach/webhook.ts'
 

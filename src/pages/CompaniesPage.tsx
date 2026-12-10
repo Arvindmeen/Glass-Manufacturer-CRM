@@ -9,7 +9,8 @@ import { useDB } from '../store/db'
 import type { Company } from '../types'
 import { CompanyForm } from '../components/forms'
 import { AskButton } from '../components/AskChat'
-import { Avatar, PageHead, SearchInput, useSearchQuery } from '../components/ui'
+import { Avatar, PageHead, SearchInput } from '../components/ui'
+import { useSearchQuery } from '../components/uiHooks'
 import { flash, useRecent } from '../lib/recent'
 
 /** Ignore the phone's position when it is far from all stops (e.g. testing from abroad). */
@@ -88,7 +89,7 @@ export function CompaniesPage() {
     const start = here && points.some((p) => haversine(here, p) < MAX_START_KM) ? here : undefined
     const r = planRoute(points, start)
     // Stops without coordinates cannot be ordered; they go last.
-    setRoute({ stops: [...r.order.map((i) => stops[i]), ...unlocated], km: r.km, start })
+    setRoute({ stops: [...r.order.flatMap((i) => stops[i] ?? []), ...unlocated], km: r.km, start })
     setLeg(0)
     setTrip(0)
     setPlanning(false)
@@ -116,7 +117,7 @@ export function CompaniesPage() {
   // The map box shows one drive at a time; Google Maps gets the whole plan (or parts of 10 points).
   const legs = splitLegs(points, PREVIEW_POINTS)
   const active = legs[Math.min(leg, legs.length - 1)] ?? []
-  const inLeg = (n: number) => legs.length < 2 || (n >= active[0].n && n <= active[active.length - 1].n)
+  const inLeg = (n: number) => legs.length < 2 || (n >= (active[0]?.n ?? 0) && n <= (active.at(-1)?.n ?? 0))
   const trips = splitLegs(points, TRIP_POINTS)
   const tripNow = Math.min(trip, trips.length - 1)
   const tripUrl = googleMapsRoute((trips[tripNow] ?? []).map((p) => p.point))
@@ -183,7 +184,7 @@ export function CompaniesPage() {
                 <div className="chip-scroll">
                   {legs.map((l, i) => (
                     <button key={i} type="button" className={`chip leg${i === leg ? ' primary' : ''}`} onClick={() => setLeg(i)}>
-                      {l[0].n === 0 ? <LocateFixed size={14} /> : l[0].n} → {l[l.length - 1].n}
+                      {l[0]?.n === 0 ? <LocateFixed size={14} /> : l[0]?.n} → {l.at(-1)?.n}
                     </button>
                   ))}
                 </div>

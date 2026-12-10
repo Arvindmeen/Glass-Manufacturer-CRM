@@ -20,7 +20,7 @@ jobs:
       - name: Secret scan
         run: npm run check:secrets
       - name: Type check
-        run: npx tsc -b
+        run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Unit tests

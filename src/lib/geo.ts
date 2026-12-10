@@ -63,6 +63,6 @@ export const routePoint = (c: Company) => (c.lat != null && c.lng != null ? `${c
 
 /** Route embed for one drive. Exact coordinates need no geocoding, so the drive always draws. */
 export const embedRoute = (points: string[]) => {
-  const [saddr, ...rest] = points
+  const [saddr = '', ...rest] = points
   return embed({ saddr, daddr: rest.join(' to:') })
 }

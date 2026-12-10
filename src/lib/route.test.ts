@@ -9,16 +9,16 @@ function points(n: number, seed: number): Point[] {
 }
 
 const length = (pts: Point[], order: number[], start?: Point) =>
-  order.reduce((d, i, k) => d + (k ? haversine(pts[order[k - 1]], pts[i]) : start ? haversine(start, pts[i]) : 0), 0)
+  order.reduce((d, i, k) => d + (k ? haversine(pts[order[k - 1]!]!, pts[i]!) : start ? haversine(start, pts[i]!) : 0), 0)
 
 function bruteForce(pts: Point[]) {
   let best = Infinity
   const perm = (a: number[], l: number) => {
     if (l === a.length) return void (best = Math.min(best, length(pts, a)))
     for (let i = l; i < a.length; i++) {
-      ;[a[l], a[i]] = [a[i], a[l]]
+      ;[a[l], a[i]] = [a[i]!, a[l]!]
       perm(a, l + 1)
-      ;[a[l], a[i]] = [a[i], a[l]]
+      ;[a[l], a[i]] = [a[i]!, a[l]!]
     }
   }
   perm(pts.map((_, i) => i), 0)
@@ -56,7 +56,7 @@ describe('Google Maps links', () => {
   it('splits long routes into chained parts of at most 11 points', () => {
     const legs = splitLegs(Array.from({ length: 25 }, (_, i) => i), TRIP_POINTS)
     legs.forEach((l) => expect(l.length).toBeLessThanOrEqual(11))
-    for (let i = 1; i < legs.length; i++) expect(legs[i][0]).toBe(legs[i - 1].at(-1))
+    for (let i = 1; i < legs.length; i++) expect(legs[i]?.[0]).toBe(legs[i - 1]?.at(-1))
     expect(legs.flat().filter((v, i, a) => a.indexOf(v) === i)).toHaveLength(25)
   })
 
@@ -66,5 +66,17 @@ describe('Google Maps links', () => {
     expect(url.searchParams.get('origin')).toBe('46.1,7.1')
     expect(url.searchParams.get('waypoints')).toBe('46.2,7.2')
     expect(url.searchParams.get('destination')).toBe('46.3,7.3')
+  })
+})
+
+describe('planRoute edge cases', () => {
+  const zurich = { lat: 47.37, lng: 8.54 }
+  const bern = { lat: 46.95, lng: 7.45 }
+  it('handles no stops and a single stop', () => {
+    expect(planRoute([])).toEqual({ order: [], km: 0 })
+    expect(planRoute([bern])).toEqual({ order: [0], km: 0 })
+    const one = planRoute([bern], zurich)
+    expect(one.order).toEqual([0])
+    expect(one.km).toBeCloseTo(haversine(zurich, bern))
   })
 })

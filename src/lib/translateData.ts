@@ -59,7 +59,7 @@ export async function translateUserData(lang: Lang): Promise<TranslateResult> {
         const part = todo.slice(i, i + BATCH)
         const out = await translateTexts(part, lang)
         part.forEach((src, n) => {
-          const dst = out[n]
+          const dst = out[n] ?? src
           mem[lang][src] = dst
           if (dst !== src) mem[other][dst] = src
         })

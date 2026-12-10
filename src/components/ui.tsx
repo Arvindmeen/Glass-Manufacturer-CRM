@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Search, X } from 'lucide-react'
 import { haptic } from '../lib/haptic'
 import { parentPath } from '../lib/parentPath'
 import { useT } from '../i18n'
+import { isPhone, subscribeToast, toastMessage } from './uiHooks'
 
 /**
  * Page title row. `fabs` are the page's main actions: inline in the header on desktop,
@@ -44,31 +45,7 @@ export function PageHead({
   )
 }
 
-const SHEET_MS = 240
-export const isPhone = () => window.matchMedia('(max-width: 699px)').matches
 
-/**
- * Animated close for anything rendered in a <Sheet>: call `close()` instead of `onClose()`,
- * pass `closing` to the Sheet; `onClose` runs once the exit animation has finished.
- */
-export function useClosing(onClose: () => void) {
-  const [closing, setClosing] = useState(false)
-  const done = useRef(onClose)
-  useEffect(() => {
-    done.current = onClose
-  })
-  const close = useCallback(() => {
-    setClosing((was) => {
-      if (!was)
-        window.setTimeout(() => {
-          done.current()
-          setClosing(false) // components that stay mounted (pickers) can open again
-        }, SHEET_MS)
-      return true
-    })
-  }, [])
-  return [closing, close] as const
-}
 
 /**
  * Modal sheet. On phones it is a bottom sheet: it opens at its natural size, the grip
@@ -123,7 +100,7 @@ export function Sheet({
   const onPointerDown = (e: React.PointerEvent) => {
     if (!phone || !el.current || (e.target as HTMLElement).closest('button, input, a')) return
     restingHeight()
-    const now = performance.now()
+    const now = e.timeStamp
     drag.current = {
       y: e.clientY,
       h: el.current.offsetHeight,
@@ -155,7 +132,7 @@ export function Sheet({
       s.style.transform = `translateY(${base.current - target}px)`
     }
     d.lastY = e.clientY
-    d.lastT = performance.now()
+    d.lastT = e.timeStamp
   }
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -171,7 +148,7 @@ export function Sheet({
       return
     }
     const target = d.h - (e.clientY - d.y)
-    const velocity = (e.clientY - d.lastY) / Math.max(1, performance.now() - d.lastT) // px/ms, + = down
+    const velocity = (e.clientY - d.lastY) / Math.max(1, e.timeStamp - d.lastT) // px/ms, + = down
     // From full screen a drag-down returns to the resting size; closing needs a drag from rest (or a fling).
     const fromFull = d.h > base.current + 10
     const shouldClose = fromFull
@@ -290,40 +267,12 @@ export function Section({ title, action, children }: { title: string; action?: R
   )
 }
 
-/* ---------- toast ---------- */
-let toastMsg: string | null = null
-const toastListeners = new Set<() => void>()
-let toastTimer: number | undefined
-
-export function toast(msg: string) {
-  toastMsg = msg
-  toastListeners.forEach((l) => l())
-  window.clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => {
-    toastMsg = null
-    toastListeners.forEach((l) => l())
-  }, 2400)
-}
 
 export function Toaster() {
-  const msg = useSyncExternalStore(
-    (l) => {
-      toastListeners.add(l)
-      return () => toastListeners.delete(l)
-    },
-    () => toastMsg,
-  )
+  const msg = useSyncExternalStore(subscribeToast, toastMessage)
   return msg ? <div className="toast">{msg}</div> : null
 }
 
-export function useDebounced<T>(value: T, ms = 150) {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setV(value), ms)
-    return () => window.clearTimeout(id)
-  }, [value, ms])
-  return v
-}
 
 /** Error line; the missing-key error links straight to Settings. */
 export function ErrorText({ msg, noKeyMsg }: { msg: string; noKeyMsg: string }) {
@@ -337,19 +286,3 @@ export function ErrorText({ msg, noKeyMsg }: { msg: string; noKeyMsg: string }) 
   )
 }
 
-/** List search kept in the URL (?q=), so the assistant can open a list with a search applied. */
-export function useSearchQuery() {
-  const [params, setParams] = useSearchParams()
-  const q = params.get('q') ?? ''
-  const setQ = (v: string) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (v) next.set('q', v)
-        else next.delete('q')
-        return next
-      },
-      { replace: true },
-    )
-  return [q, setQ] as const
-}

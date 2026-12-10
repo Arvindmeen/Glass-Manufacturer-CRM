@@ -87,9 +87,23 @@ export function VoiceRecorder({
   }, [active, onActiveChange])
 
   // Safety stop: very long recordings exceed what one transcription request accepts.
+  // Runs once per recording: the recorder stays "recording" until it has flushed its data,
+  // and a second stop in that moment would lose the first recording.
+  const overLimit = rec.state === 'recording' && rec.seconds >= MAX_SECONDS
+  const autoStopped = useRef(false)
   useEffect(() => {
-    if (rec.state === 'recording' && rec.seconds >= MAX_SECONDS) void finish()
-  })
+    if (!overLimit) {
+      autoStopped.current = false
+      return
+    }
+    if (autoStopped.current) return
+    autoStopped.current = true
+    // finish() only sets state after the recorder has stopped (asynchronously), never during this effect.
+    // oxlint-disable-next-line react/set-state-in-effect
+    void finish()
+    // finish is recreated every render; the ref above keeps this to one call per recording.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [overLimit])
 
   const cancel = () => {
     rec.cancel()

@@ -5,7 +5,8 @@ import { blankCompany, saveCompany, useDB } from '../store/db'
 import { findCompany } from '../lib/interpret'
 import { Select, ToggleChips } from '../components/Dropdown'
 import { haversine, type Point } from '../lib/route'
-import { Field, PageHead, toast } from '../components/ui'
+import { Field, PageHead } from '../components/ui'
+import { toast } from '../components/uiHooks'
 import { useSettings, type Lang } from '../store/settings'
 
 /* Static sample results — the search itself is a mockup by design. */

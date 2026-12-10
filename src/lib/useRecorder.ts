@@ -79,7 +79,8 @@ export function useRecorder() {
     () =>
       new Promise<Blob>((resolve) => {
         const rec = recorder.current
-        if (!rec) return resolve(new Blob())
+        // Already stopped (or stopping): MediaRecorder.stop() would throw.
+        if (!rec || rec.state === 'inactive') return resolve(new Blob())
         rec.onstop = () => {
           const blob = new Blob(chunks.current, { type: rec.mimeType || 'audio/webm' })
           cleanup()

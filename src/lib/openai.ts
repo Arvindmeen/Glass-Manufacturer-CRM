@@ -141,7 +141,10 @@ Return JSON {"items": [...]} with exactly as many strings as given, in the same 
   const raw = await complete([{ role: 'system', content: system }, { role: 'user', content: JSON.stringify({ items: texts }) }], { json: true, temperature: 0 })
   const out = (JSON.parse(raw) as { items?: unknown }).items
   if (!Array.isArray(out) || out.length !== texts.length) throw new Error('translation-mismatch')
-  return out.map((x, i) => (typeof x === 'string' && x.trim() && !hasForeignScript(x) ? x : texts[i]))
+  return texts.map((original, i) => {
+    const x: unknown = out[i]
+    return typeof x === 'string' && x.trim() && !hasForeignScript(x) ? x : original
+  })
 }
 
 export async function chatJSON<T>(system: string, user: string): Promise<T> {

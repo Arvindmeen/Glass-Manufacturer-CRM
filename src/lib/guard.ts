@@ -124,7 +124,7 @@ const calls: number[] = []
 
 export function takeRateSlot() {
   const now = Date.now()
-  while (calls.length && now - calls[0] > WINDOW_MS) calls.shift()
+  while (calls.length && now - (calls[0] ?? now) > WINDOW_MS) calls.shift()
   if (calls.length >= MAX_PER_WINDOW) throw new GuardError('rate')
   calls.push(now)
 }

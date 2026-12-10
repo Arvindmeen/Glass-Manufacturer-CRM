@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Camera, Loader2 } from 'lucide-react'
 import { useT } from '../i18n'
 import { compressImage } from '../lib/image'
-import { toast } from './ui'
+import { toast } from './uiHooks'
 
 /** Button that takes a photo (camera on phones) or picks one from the gallery, compressed on the device. */
 export function PhotoPicker({

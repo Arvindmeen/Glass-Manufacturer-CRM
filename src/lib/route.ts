@@ -13,10 +13,17 @@ export function haversine(a: Point, b: Point) {
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+/** Distance between stops `a` and `b`; a missing entry can never look like a shortcut. */
+const edge = (d: number[][], a: number, b: number) => d[a]?.[b] ?? Infinity
+
 /** Length of an open path through `order` (row/column `start` of `d` is the fixed start, if any). */
 function pathLength(d: number[][], order: number[], start: number | null) {
-  let len = start !== null && order.length ? d[start][order[0]] : 0
-  for (let i = 1; i < order.length; i++) len += d[order[i - 1]][order[i]]
+  let len = 0
+  let prev = start
+  for (const i of order) {
+    if (prev !== null) len += edge(d, prev, i)
+    prev = i
+  }
   return len
 }
 
@@ -30,7 +37,7 @@ function nearestNeighbour(d: number[][], stops: number[], first: number, firstIs
   }
   while (left.size) {
     let best = -1
-    for (const i of left) if (best < 0 || d[cur][i] < d[cur][best]) best = i
+    for (const i of left) if (best < 0 || edge(d, cur, i) < edge(d, cur, best)) best = i
     order.push(best)
     left.delete(best)
     cur = best
@@ -47,7 +54,7 @@ function improve(d: number[][], order: number[], start: number | null) {
   let bestLen = pathLength(d, best, start)
   const n = best.length
   // Missing neighbours (path ends) cost nothing.
-  const cost = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? 0 : d[a][b])
+  const cost = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? 0 : edge(d, a, b))
   let improved = true
   while (improved) {
     improved = false
@@ -91,7 +98,8 @@ function improve(d: number[][], order: number[], start: number | null) {
  * stop is tried as the first stop and the shortest result wins.
  */
 export function planRoute(points: Point[], start?: Point) {
-  if (points.length < 2) return { order: points.map((_, i) => i), km: start && points.length ? haversine(start, points[0]) : 0 }
+  const [first] = points
+  if (points.length < 2) return { order: points.map((_, i) => i), km: start && first ? haversine(start, first) : 0 }
   const all = start ? [...points, start] : points
   const d = all.map((a) => all.map((b) => haversine(a, b)))
   const stops = points.map((_, i) => i)

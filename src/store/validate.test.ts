@@ -25,8 +25,8 @@ describe('sanitizeDB', () => {
     expect(db.people[0]).toMatchObject({ firstName: '7', companyIds: [], lastName: '' })
     expect(db.meetings[0]).toMatchObject({ companyIds: ['c1'], personIds: [] })
     expect(db.tasks[0]).toMatchObject({ status: 'planned', title: '', companyId: undefined })
-    expect(db.knowledge[0].steps).toEqual([{ text: 'plain text' }, { text: 'a', photo: 'data:image/png;base64,x' }])
-    expect(db.knowledge[0].tags).toEqual([])
+    expect(db.knowledge[0]?.steps).toEqual([{ text: 'plain text' }, { text: 'a', photo: 'data:image/png;base64,x' }])
+    expect(db.knowledge[0]?.tags).toEqual([])
     expect(db.emails[0]).toMatchObject({ body: '', read: false, quote: { items: [{ product: 'ESG', quantity: 6, dimensions: '' }] } })
   })
 
@@ -37,7 +37,7 @@ describe('sanitizeDB', () => {
 
   it('falls back for missing or malformed collections', () => {
     const fallback: DB = { ...empty, companies: [{ id: 'seed', name: 'Seed AG' } as DB['companies'][number]] }
-    expect(sanitizeDB(null, fallback).companies[0].id).toBe('seed')
-    expect(sanitizeDB({ companies: 'oops' }, fallback).companies[0].id).toBe('seed')
+    expect(sanitizeDB(null, fallback).companies[0]?.id).toBe('seed')
+    expect(sanitizeDB({ companies: 'oops' }, fallback).companies[0]?.id).toBe('seed')
   })
 })

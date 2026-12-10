@@ -3,7 +3,8 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Wand2 } from 'lucide-react'
 import { useT, type TKey } from '../i18n'
 import { useSettings } from '../store/settings'
-import { Field, PageHead, Section, toast } from '../components/ui'
+import { Field, PageHead, Section } from '../components/ui'
+import { toast } from '../components/uiHooks'
 import { Select } from '../components/Dropdown'
 import type { Template } from './types'
 import { blankTemplate, deleteTemplate, saveTemplate, useOutreach } from './store'
@@ -67,7 +68,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
   const leads = useMemo(() => db.leads.filter((l) => l.clientId === clientId).sort((a, b) => a.companyName.localeCompare(b.companyName)), [db.leads, clientId])
   const domain = db.domains.find((d) => d.clientId === clientId && d.active) ?? db.domains.find((d) => d.clientId === clientId)
 
-  const [d, setD] = useState<Template>(() => initial ?? blankTemplate(clientId, products.length === 1 ? products[0].id : null))
+  const [d, setD] = useState<Template>(() => initial ?? blankTemplate(clientId, products.length === 1 ? (products[0]?.id ?? null) : null))
   const [saved, setSaved] = useState<Template | undefined>(initial)
   const [leadId, setLeadId] = useState<string | undefined>(leads[0]?.id)
   const [showSkipped, setShowSkipped] = useState(false)

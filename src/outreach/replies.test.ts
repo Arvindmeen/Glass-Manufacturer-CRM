@@ -9,7 +9,7 @@ describe('reply address', () => {
   it('round-trips and stays within 64 characters', async () => {
     const a = await replyAddress(SECRET, MID, 'Mail.Acme.CH')
     expect(a).toMatch(/^r-[0-9a-f]{32}-[0-9a-f]{16}@mail\.acme\.ch$/)
-    expect(a.split('@')[0].length).toBeLessThanOrEqual(64)
+    expect(a.split('@')[0]?.length).toBeLessThanOrEqual(64)
     expect(await findReplyToken(SECRET, ['someone@else.ch', `"Acme" <${a.toUpperCase()}>`])).toEqual({ messageId: MID, host: 'mail.acme.ch' })
   })
   it('rejects a changed id or another secret', async () => {

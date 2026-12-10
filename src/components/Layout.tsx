@@ -17,15 +17,18 @@ import { useT, type TKey } from '../i18n'
 import { localizeDemoData, STORAGE_FULL, useDB } from '../store/db'
 import { useSettings } from '../store/settings'
 import { translateUserData } from '../lib/translateData'
-import { Sheet, toast, Toaster, useClosing } from './ui'
-import { ChatSheet, onOpenChat } from './AskChat'
+import { Sheet, Toaster } from './ui'
+import { toast, useClosing } from './uiHooks'
+import { ChatSheet } from './AskChat'
+import { onOpenChat } from '../lib/chatEvents'
 
 // Voice commands (speech + interpreter) load only when the microphone button is used.
 const VoiceCommand = lazy(() => import('./VoiceCommand').then((m) => ({ default: m.VoiceCommand })))
 
 type NavItem = { to: string; label: TKey; icon: ReactNode }
 
-const primary: NavItem[] = [
+// Exactly three: two left of the voice button, one right of it.
+const primary: [NavItem, NavItem, NavItem] = [
   { to: '/companies', label: 'nav.companies', icon: <Building2 size={22} /> },
   { to: '/people', label: 'nav.people', icon: <Users size={22} /> },
   { to: '/tasks', label: 'nav.tasks', icon: <ListChecks size={22} /> },

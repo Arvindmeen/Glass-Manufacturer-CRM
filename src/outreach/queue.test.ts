@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayStartUtc, domainPerDay, estimateFinish, inSendWindow, planRecipients, selectLeads, spacingMs, zonedParts } from '../../supabase/functions/_shared/outreach/queue.ts'
+import { dayStartUtc, domainPerDay, estimateFinish, inSendWindow, planRecipients, selectLeads, skipCode, spacingMs, zonedParts } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { emptyFilter } from '../../supabase/functions/_shared/outreach/queue.ts'
 import type { Lead, OutreachClient } from './types'
 
@@ -90,7 +90,7 @@ describe('recipient plan', () => {
   })
   it('allows repeat contact when the client says so', () => {
     const plan = planRecipients({ leads: [lead(1)], templateIds: ['A'], suppressed: new Set(), contacted: new Set(['info1@firma1.ch']), allowRepeat: true, missingFor: () => [] })
-    expect(plan[0].status).toBe('queued')
+    expect(plan[0]?.status).toBe('queued')
   })
   it('selects leads by filter minus unticked ones', () => {
     const leads = [lead(1, { canton: 'ZH', tags: ['x'] }), lead(2, { canton: 'BE' }), lead(3, { canton: 'ZH' })]
@@ -98,5 +98,17 @@ describe('recipient plan', () => {
     expect(selectLeads(leads, { ...emptyFilter(), cantons: ['ZH'], excludedLeadIds: ['l3'] }).map((l) => l.id)).toEqual(['l1'])
     expect(selectLeads(leads, { ...emptyFilter(), tags: ['x'] }).map((l) => l.id)).toEqual(['l1'])
     expect(selectLeads(leads, { ...emptyFilter(), search: 'firma 2' }).map((l) => l.id)).toEqual(['l2'])
+  })
+})
+
+describe('edge cases', () => {
+  it('skips every lead when no template is chosen', () => {
+    const plan = planRecipients({ leads: [lead(1), lead(2)], templateIds: [], suppressed: new Set(), contacted: new Set(), allowRepeat: false, missingFor: () => [] })
+    expect(plan.map((p) => p.skipReason)).toEqual(['missing:template', 'missing:template'])
+  })
+  it('reads the code of a skip reason', () => {
+    expect(skipCode('missing:company.name,contact.name')).toBe('missing')
+    expect(skipCode('duplicate')).toBe('duplicate')
+    expect(skipCode('')).toBe('')
   })
 })

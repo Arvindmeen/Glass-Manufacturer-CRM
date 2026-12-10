@@ -4,7 +4,8 @@ import { useT } from '../i18n'
 import { KEY_PATTERN, removeKey, saveKey, setKeyMode, subscribeVault, vaultStatus, type KeyMode } from '../lib/keyVault'
 import { resetDemoData } from '../store/db'
 import { updateSettings, useSettings, type Lang } from '../store/settings'
-import { Field, PageHead, Section, toast } from '../components/ui'
+import { Field, PageHead, Section } from '../components/ui'
+import { toast } from '../components/uiHooks'
 
 // Masked text instead of a password field where supported, so password managers never offer to save the key.
 const MASK = typeof CSS !== 'undefined' && CSS.supports('-webkit-text-security', 'disc')

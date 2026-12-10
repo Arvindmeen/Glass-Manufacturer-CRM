@@ -19,7 +19,7 @@ describe('signed tokens', () => {
   })
   it('rejects tampered tokens, other secrets and the wrong token type', async () => {
     const u = await unsubscribeToken(SECRET, MID)
-    const [p, s] = u.split('.')
+    const [p = '', s = ''] = u.split('.')
     expect(await readUnsubscribeToken(SECRET, `${p}.${s.slice(0, -1)}${s.endsWith('A') ? 'B' : 'A'}`)).toBeNull()
     expect(await readUnsubscribeToken('y'.repeat(40), u)).toBeNull()
     expect(await readClickToken(SECRET, u)).toBeNull()
@@ -103,5 +103,19 @@ describe('Resend provider', () => {
 
   it('maps domain states', () => {
     expect(['verified', 'failed', 'pending', 'not_started', 'temporary_failure'].map(mapDomainStatus)).toEqual(['verified', 'failed', 'pending', 'pending', 'pending'])
+  })
+})
+
+describe('token edge cases', () => {
+  const SECRET2 = 'z'.repeat(40)
+  it('rejects empty, malformed and truncated tokens', async () => {
+    for (const bad of ['', '.', 'abc', 'a.b', `${'a'.repeat(10)}.`, '.'.repeat(30)]) {
+      expect(await readUnsubscribeToken(SECRET2, bad)).toBeNull()
+      expect(await readClickToken(SECRET2, bad)).toBeNull()
+    }
+  })
+  it('rejects a valid signature over a payload that is not a message id', async () => {
+    const t = await clickToken(SECRET2, 'not-a-uuid', 1)
+    expect(await readClickToken(SECRET2, t)).toBeNull()
   })
 })

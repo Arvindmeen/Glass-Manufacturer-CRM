@@ -16,7 +16,8 @@ import {
 import type { Company, Person, Task, TaskStatus } from '../types'
 import { DatePicker, RemovableChip, Select } from './Dropdown'
 import { companyOptions, personOptions } from './options'
-import { Field, Sheet, useClosing } from './ui'
+import { Field, Sheet } from './ui'
+import { useClosing } from './uiHooks'
 
 // browser-checked on save: 4–5 digit postcode (CH/DE/AT), web address like www.firma.ch or https://…
 const ZIP_PATTERN = String.raw`\d{4,5}`

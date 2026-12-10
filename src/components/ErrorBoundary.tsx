@@ -5,13 +5,13 @@ import { getSettings } from '../store/settings'
 
 /** Last line of defence: a render error shows a way out instead of a blank page. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
+  override state = { failed: false }
 
   static getDerivedStateFromError() {
     return { failed: true }
   }
 
-  render() {
+  override render() {
     if (!this.state.failed) return this.props.children
     const t = (k: Parameters<typeof translate>[1]) => translate(getSettings().lang, k)
     return (

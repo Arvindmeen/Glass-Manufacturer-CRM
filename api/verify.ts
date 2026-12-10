@@ -69,9 +69,8 @@ function parseCookies(header: string | undefined): Record<string, string> {
 /** Get client IP for rate limiting */
 function getClientIp(req: IncomingMessage): string {
   const forwarded = req.headers['x-forwarded-for']
-  if (typeof forwarded === 'string') return forwarded.split(',')[0].trim()
-  if (Array.isArray(forwarded)) return forwarded[0].trim()
-  return req.socket.remoteAddress || '127.0.0.1'
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim()
+  return first || req.socket.remoteAddress || '127.0.0.1'
 }
 
 /** Send JSON response compatible with both Vercel and standard Node HTTP */
@@ -138,7 +137,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     try {
-      const [token, unlockedAtStr, expiresAtStr, sig] = sessionCookie.split('.')
+      const [token = '', unlockedAtStr = '', expiresAtStr = '', sig = ''] = sessionCookie.split('.')
       const expiresAt = Number(expiresAtStr)
       const dataToSign = `${token}.${unlockedAtStr}.${expiresAtStr}`
       const expectedSig = signSession(dataToSign, signingKey)

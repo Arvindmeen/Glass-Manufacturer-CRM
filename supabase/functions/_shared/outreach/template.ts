@@ -33,7 +33,7 @@ export function brokenPlaceholders(text: string): string[] {
 }
 
 export function parsePlaceholders(text: string): Placeholder[] {
-  return [...text.matchAll(PH_RE)].map((m) => ({ raw: m[0], path: m[1], fallback: m[2] === undefined ? null : m[2].trim() }))
+  return [...text.matchAll(PH_RE)].map(([raw, path = '', fallback]) => ({ raw, path, fallback: fallback === undefined ? null : fallback.trim() }))
 }
 
 /** Fixed paths (palette order). lead.custom.* and product.link.* are open-ended. */
@@ -174,9 +174,10 @@ function inlineParts(line: string, links: Rendered['links']): Inline[] {
   let last = 0
   for (const m of line.matchAll(LINK_RE)) {
     out.push(...bareUrls(line.slice(last, m.index), links))
-    const label = unprotect(m[1]) || m[2]
-    links.push({ url: m[2], label })
-    out.push({ url: m[2], label })
+    const [, rawLabel = '', url = ''] = m
+    const label = unprotect(rawLabel) || url
+    links.push({ url, label })
+    out.push({ url, label })
     last = m.index! + m[0].length
   }
   out.push(...bareUrls(line.slice(last), links))

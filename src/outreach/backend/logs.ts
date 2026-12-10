@@ -219,6 +219,7 @@ export async function loadLeadTimeline(leadId: string): Promise<{ messages: Mess
   const entries: LeadTimelineEntry[] = []
   logs.forEach((l, i) => {
     const m = messages[i]
+    if (!m) return
     for (const e of l?.entries ?? []) entries.push({ ...e, messageId: m.id, subject: m.subject, campaignId: m.campaignId })
   })
   entries.sort((a, b) => a.at.localeCompare(b.at))

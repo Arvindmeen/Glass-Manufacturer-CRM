@@ -63,7 +63,7 @@ describe('resolve (voice command proposals)', () => {
 
   it('drops references to records that do not exist', () => {
     const { items } = resolve(db, [{ type: 'create_task', title: 'Ghost link task', companyRef: 'c999', personRef: 'p999' }])
-    expect(items[0].proposal).toMatchObject({ companyRef: undefined, personRef: undefined })
+    expect(items[0]?.proposal).toMatchObject({ companyRef: undefined, personRef: undefined })
   })
 
   it('keeps one copy when the same item is said twice in one message', () => {

@@ -25,7 +25,7 @@ describe('parseLeadFile + mapRow', () => {
       'Company Name,UID,Kanton,Website,E-Mail,custom.tender_title,Custom.Tender Date\nMuster Bau AG,che 123 456 789,be,musterbau.ch,INFO@Musterbau.ch,Schulhaus,2026-10-14\n',
       'leads.csv',
     )
-    const r = mapRow(rows[0])
+    const r = mapRow(rows[0]!)
     expect('fields' in r && r.fields).toMatchObject({
       companyName: 'Muster Bau AG',
       uid: 'CHE-123.456.789',
@@ -38,7 +38,7 @@ describe('parseLeadFile + mapRow', () => {
   it('reads JSON arrays and {leads: [...]} with custom objects and tag arrays', () => {
     const a = parseLeadFile('[{"company_name":"A","custom":{"tender_title":"T"},"tags":["x","x","y"]}]')
     const b = parseLeadFile('{"leads":[{"company_name":"B"}]}')
-    const r = mapRow(a[0])
+    const r = mapRow(a[0]!)
     expect('fields' in r && r.fields.custom).toEqual({ tender_title: 'T' })
     expect('fields' in r && r.fields.tags).toEqual(['x', 'y'])
     expect(b).toHaveLength(1)
@@ -88,7 +88,7 @@ describe('planImport dedup', () => {
 describe('round trip', () => {
   it('exported CSV imports back to the same fields', () => {
     const lead = existing({ companyName: 'Quote "AG"', address: 'Weg 1, 3000 Bern', email: 'a@b.ch', tags: ['t1', 't2'], custom: { tender_title: 'X; Y' } })
-    const r = mapRow(parseLeadFile(leadsToCSV([lead]), 'x.csv')[0])
+    const r = mapRow(parseLeadFile(leadsToCSV([lead]), 'x.csv')[0]!)
     expect('fields' in r && r.fields).toMatchObject({ companyName: 'Quote "AG"', address: 'Weg 1, 3000 Bern', tags: ['t1', 't2'], custom: { tender_title: 'X; Y' } })
   })
   it('normalizeUid keeps non-Swiss ids', () => {

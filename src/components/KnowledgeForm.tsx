@@ -1,27 +1,14 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { useT, type TKey } from '../i18n'
-import { deleteKnowledge, saveKnowledge, uid } from '../store/db'
+import { useT } from '../i18n'
+import { deleteKnowledge, saveKnowledge } from '../store/db'
 import type { KnowledgeEntry } from '../types'
 import { isSafeImage } from '../lib/image'
+import { SECTIONS, sectionLabel } from '../lib/knowledge'
 import { Select } from './Dropdown'
 import { PhotoPicker } from './PhotoPicker'
-import { Field, Sheet, useClosing } from './ui'
-
-export const SECTIONS = ['installation', 'products', 'troubleshooting', 'sales'] as const
-export const sectionLabel = (s: string): TKey =>
-  (SECTIONS as readonly string[]).includes(s) ? (`kb.${s}` as TKey) : 'kb.all'
-
-export const blankKnowledge = (): KnowledgeEntry => ({
-  id: uid(),
-  section: 'installation',
-  title: '',
-  product: '',
-  summary: '',
-  steps: [],
-  tags: [],
-  createdAt: new Date().toISOString(),
-})
+import { Field, Sheet } from './ui'
+import { useClosing } from './uiHooks'
 
 export function KnowledgeForm({
   entry,
