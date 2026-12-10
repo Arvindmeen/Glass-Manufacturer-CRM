@@ -345,6 +345,22 @@ export function saveClient(c: OutreachClient): OutreachClient {
   return saved
 }
 
+/**
+ * A new client in Supabase: waits for the database, so a short ID already taken by another account
+ * (invisible here) is reported in the form instead of the client vanishing after a failed sync.
+ */
+export async function createClient(c: OutreachClient): Promise<OutreachClient> {
+  if (!isRemote() || snap.db.clients.some((x) => x.id === c.id)) return saveClient(c)
+  const saved: OutreachClient = { ...c, name: c.name.trim(), updatedAt: now() }
+  await applyOps([{ kind: 'insert', entity: 'clients', rows: [saved] }])
+  const db = snap.db
+  commit({ ...db, clients: [...db.clients, saved] })
+  return saved
+}
+
+/** The database refused a short ID that another client (possibly of another account) already has. */
+export const isSlugTaken = (e: unknown) => /clients_slug_key/.test(rawError(e))
+
 /** Removes the client and everything scoped to it (the database cascades the same way). */
 export function deleteClient(id: OID) {
   const db = snap.db

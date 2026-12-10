@@ -5,10 +5,12 @@ import { useClosing } from '../components/uiHooks'
 import { ToggleChips } from '../components/Dropdown'
 import { weekdayLabels } from './format'
 import type { OutreachClient, SendingDomain } from './types'
-import { blankClient, blankDomain, deleteClient, deleteDomain, getOutreach, saveClient, saveDomain, suggestSlug } from './store'
+import { blankClient, blankDomain, createClient, deleteClient, deleteDomain, getOutreach, isSlugTaken, saveClient, saveDomain, suggestSlug } from './store'
+import { errorText } from './errorText'
+import { toast } from '../components/uiHooks'
 import { isSubdomain, normalizeDomain, validateClient, validateDomain, type Problems } from './validate'
 
-function FormFooter({ onDelete, onCancel, canSave }: { onDelete?: () => void; onCancel: () => void; canSave: boolean }) {
+function FormFooter({ onDelete, onCancel, canSave, busy }: { onDelete?: () => void; onCancel: () => void; canSave: boolean; busy?: boolean }) {
   const t = useT()
   return (
     <>
@@ -21,7 +23,7 @@ function FormFooter({ onDelete, onCancel, canSave }: { onDelete?: () => void; on
       <button className="btn" type="button" onClick={onCancel}>
         {t('common.cancel')}
       </button>
-      <button className="btn primary" type="submit" form="outreach-form" disabled={!canSave}>
+      <button className="btn primary" type="submit" form="outreach-form" disabled={!canSave || busy}>
         {t('common.save')}
       </button>
     </>
@@ -48,6 +50,8 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
   const [complaint, setComplaint] = useState(pct(d.complaintPauseRate))
   const [cap, setCap] = useState(d.maxPerRecipientDomainPerDay === null ? '' : String(d.maxPerRecipientDomainPerDay))
   const [submitted, setSubmitted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [takenSlug, setTakenSlug] = useState('')
 
   const set = <K extends keyof OutreachClient>(k: K, v: OutreachClient[K]) => setD((x) => ({ ...x, [k]: v }))
   const candidate: OutreachClient = {
@@ -57,6 +61,8 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
     maxPerRecipientDomainPerDay: cap.trim() === '' ? null : Number(cap),
   }
   const problems = validateClient(candidate, getOutreach().clients)
+  // taken by a client of another account (only the database knows)
+  if (takenSlug && takenSlug === d.slug && !problems.slug) problems.slug = 'out.err.slugTaken'
   const ok = Object.keys(problems).length === 0
   // Before the first save attempt, empty required fields are not flagged yet.
   const shown: Problems = submitted
@@ -72,6 +78,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
       footer={
         <FormFooter
           canSave={ok}
+          busy={busy}
           onCancel={close}
           onDelete={
             isNew
@@ -93,10 +100,34 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
         onSubmit={(e) => {
           e.preventDefault()
           setSubmitted(true)
-          if (!ok) return
-          const saved = saveClient(candidate)
-          onSaved?.(saved)
-          close()
+          if (!ok || busy) return
+          if (!isNew) {
+            // two statements: inside `onSaved?.(…)` the save would be skipped when there is no onSaved
+            const saved = saveClient(candidate)
+            onSaved?.(saved)
+            return close()
+          }
+          setBusy(true)
+          void (async () => {
+            try {
+              let saved: OutreachClient
+              try {
+                saved = await createClient(candidate)
+              } catch (err) {
+                // a generated short ID: quietly try once more with a short suffix
+                if (!isSlugTaken(err) || slugTouched) throw err
+                const retry = { ...candidate, slug: `${candidate.slug.slice(0, 57)}-${Math.random().toString(36).slice(2, 6)}` }
+                saved = await createClient(retry)
+              }
+              onSaved?.(saved)
+              close()
+            } catch (err) {
+              if (isSlugTaken(err)) setTakenSlug(candidate.slug)
+              else toast(errorText(t, err))
+            } finally {
+              setBusy(false)
+            }
+          })()
         }}
       >
         <div className="row">

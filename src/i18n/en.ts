@@ -37,6 +37,7 @@ export const en = {
   'common.none': 'None',
   'common.noMatches': 'Nothing matches your search.',
   'err.generic': "Something went wrong. Please try again. ({detail})",
+  'err.duplicate': "This entry already exists.",
   'err.network': "No connection to the server. Check your internet connection and try again.",
   'err.auth.invalid': "Email or password is wrong.",
   'err.auth.unconfirmed': "Please confirm your email address first (check your inbox).",

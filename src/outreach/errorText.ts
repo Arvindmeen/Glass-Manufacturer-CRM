@@ -14,6 +14,8 @@ const RULES: [RegExp, TKey][] = [
   [/rate limit|for security purposes|too many requests/i, 'err.auth.rate'],
   [/unable to validate email|invalid email|email address .*invalid/i, 'err.auth.email'],
   [/jwt expired|invalid jwt|not signed in|not_signed_in|auth session missing/i, 'err.signedOut'],
+  [/clients_slug_key/i, 'out.err.slugTaken'],
+  [/duplicate key|23505/i, 'err.duplicate'],
   [/campaign is not a draft|cannot change/i, 'err.campaignState'],
   [/no recipients to send to/i, 'err.noRecipients'],
   [/last_owner/i, 'err.lastOwner'],

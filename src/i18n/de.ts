@@ -37,6 +37,7 @@ export const de: Record<TKey, string> = {
   'common.none': 'Keine',
   'common.noMatches': 'Nichts passt zu deiner Suche.',
   'err.generic': "Etwas ist schiefgelaufen. Bitte erneut versuchen. ({detail})",
+  'err.duplicate': "Dieser Eintrag existiert bereits.",
   'err.network': "Keine Verbindung zum Server. Bitte Internetverbindung prüfen und erneut versuchen.",
   'err.auth.invalid': "E-Mail oder Passwort ist falsch.",
   'err.auth.unconfirmed': "Bitte bestätige zuerst deine E-Mail-Adresse (siehe Posteingang).",
