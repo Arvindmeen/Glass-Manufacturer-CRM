@@ -20,7 +20,7 @@ describe('translate', () => {
 
 describe('German is complete', () => {
   // Words German uses as they are (Swiss business usage), and texts without words.
-  const SAME_OK = new Set(['Simap Bot', 'Demo', 'Name', 'Website', 'Person', 'Status', 'Outreach', 'Leads', 'Lead', 'UID', 'Tags', 'Import', 'Text', 'Dashboard', 'Link', 'Spam', 'Supabase · {email}'])
+  const SAME_OK = new Set(['Simap Bot', 'Demo', 'Name', 'Website', 'Person', 'Status', 'Outreach', 'Leads', 'Lead', 'UID', 'Tags', 'Import', 'Text', 'Dashboard', 'Link', 'Spam', 'Team', 'Supabase · {email}'])
   const vars = (s: string) => [...s.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g)].map((m) => m[1]).sort().join(',')
 
   it('has no English text left in the German list', () => {

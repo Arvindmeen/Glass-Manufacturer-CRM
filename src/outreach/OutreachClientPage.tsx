@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, FileText, Megaphone, Package, Pencil, Plus, RefreshCw, ShieldOff, Users } from 'lucide-react'
 import { WebhookPanel } from './WebhookPanel'
+import { MembersPanel } from './MembersPanel'
 import { useLocale, useT } from '../i18n'
 import { PageHead, Section } from '../components/ui'
 import { toast } from '../components/uiHooks'
@@ -161,6 +162,12 @@ export function OutreachClientPage() {
       <Section title={t('out.section.key')}>
         <KeyPanel clientId={client.id} hint={secret?.keyHint} />
       </Section>
+
+      {remote && (
+        <Section title={t('out.mem.title')}>
+          <MembersPanel clientId={client.id} />
+        </Section>
+      )}
 
       {remote && (
         <Section title={t('out.wh.title')}>

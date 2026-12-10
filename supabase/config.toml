@@ -27,3 +27,7 @@ verify_jwt = false
 # Each user's own OpenAI key (Vault) and the AI requests made with it; checks the signed-in user itself.
 [functions.ai]
 verify_jwt = false
+
+# An owner adds team members (sign-up is closed); checks the signed-in owner itself.
+[functions.members]
+verify_jwt = false

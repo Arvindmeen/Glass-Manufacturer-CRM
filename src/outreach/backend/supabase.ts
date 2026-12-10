@@ -34,6 +34,15 @@ const setAuth = (a: AuthState) => {
   listeners.forEach((l) => l())
 }
 
+// An invitation or password-reset link: the person signs in through the link and then chooses a
+// password. Read before the SDK removes the link details from the address.
+let passwordNeeded = typeof location !== 'undefined' && /[#&?]type=(invite|recovery)\b/.test(location.hash + location.search)
+export const needsPassword = () => passwordNeeded
+const setPasswordNeeded = (v: boolean) => {
+  passwordNeeded = v
+  listeners.forEach((l) => l())
+}
+
 export const getAuth = () => auth
 export const subscribeAuth = (l: () => void) => {
   listeners.add(l)
@@ -48,7 +57,8 @@ export function startAuth() {
   void getSupabase().then(async (sb) => {
     const { data } = await sb.auth.getSession()
     setAuth(data.session ? { status: 'signed-in', session: data.session } : { status: 'signed-out' })
-    sb.auth.onAuthStateChange((_event, session) => {
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordNeeded(true)
       const prev = auth.status === 'signed-in' ? auth.session.user.id : null
       if (session && prev === session.user.id) return // token refresh: nothing to reload
       setAuth(session ? { status: 'signed-in', session } : { status: 'signed-out' })
@@ -62,11 +72,18 @@ export async function signInWithPassword(email: string, password: string) {
   if (error) throw error
 }
 
-export async function signUp(email: string, password: string) {
+/** Sign-up is closed: owners add people (members edge function). This sets the invited person's password. */
+export async function setPassword(password: string) {
   const sb = await getSupabase()
-  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/outreach` } })
+  const { error } = await sb.auth.updateUser({ password })
   if (error) throw error
-  return { needsConfirmation: !data.session }
+  setPasswordNeeded(false)
+}
+
+export async function sendPasswordReset(email: string) {
+  const sb = await getSupabase()
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/outreach` })
+  if (error) throw error
 }
 
 export async function sendMagicLink(email: string) {
@@ -78,4 +95,5 @@ export async function sendMagicLink(email: string) {
 export async function signOut() {
   const sb = await getSupabase()
   await sb.auth.signOut()
+  setPasswordNeeded(false)
 }
