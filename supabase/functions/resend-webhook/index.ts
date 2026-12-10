@@ -4,7 +4,7 @@
 // event per email, updates the message status, puts hard bounces and complaints on the client's
 // suppression list and pauses the campaign when its bounce or complaint rate passes the limit.
 // email.received (replies through Resend inbound) is handled in inbound.ts.
-import { adminClient, json, UUID_RE } from '../_shared/http.ts'
+import { adminClient, clientSecret, json, UUID_RE } from '../_shared/http.ts'
 import { nextStatus, parseEvent, pauseDecision, verifyWebhook, type ResendEvent } from '../_shared/outreach/webhook.ts'
 import { clientFromRow } from '../_shared/outreach/rows.ts'
 import { handleInbound } from './inbound.ts'
@@ -17,11 +17,11 @@ Deno.serve(async (req): Promise<Response> => {
     const clientId = new URL(req.url).searchParams.get('client') ?? ''
     if (!UUID_RE.test(clientId)) return json({ error: 'bad_client' }, 400)
     const admin = adminClient()
-    const { data: sec } = await admin.from('client_secrets').select('api_key').eq('client_id', clientId).eq('provider', 'resend_webhook').maybeSingle()
-    if (!sec?.api_key) return json({ error: 'no_webhook_secret' }, 401)
+    const secret = await clientSecret(admin, clientId, 'resend_webhook')
+    if (!secret) return json({ error: 'no_webhook_secret' }, 401)
 
     const body = await req.text()
-    const ok = await verifyWebhook(String(sec.api_key), {
+    const ok = await verifyWebhook(secret, {
       id: req.headers.get('svix-id'),
       timestamp: req.headers.get('svix-timestamp'),
       signature: req.headers.get('svix-signature'),

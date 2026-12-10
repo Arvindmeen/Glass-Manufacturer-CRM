@@ -11,7 +11,7 @@ const devApiPlugin = () => ({
   name: 'dev-api-middleware',
   configureServer(server: ViteDevServer) {
     server.middlewares.use(async (req, res, next) => {
-      const route = req.url?.match(/^\/api\/(verify|ai)(\?|$)/)?.[1]
+      const route = req.url?.match(/^\/api\/(verify)(\?|$)/)?.[1]
       if (route) {
         try {
           const handler = (await import(`./api/${route}.ts`)).default

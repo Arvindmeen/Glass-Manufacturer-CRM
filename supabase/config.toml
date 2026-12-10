@@ -23,3 +23,7 @@ verify_jwt = false
 # Resend events (bounces, complaints, deliveries): public, checked by the Svix signature.
 [functions.resend-webhook]
 verify_jwt = false
+
+# Each user's own OpenAI key (Vault) and the AI requests made with it; checks the signed-in user itself.
+[functions.ai]
+verify_jwt = false

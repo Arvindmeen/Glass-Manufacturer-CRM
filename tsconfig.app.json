@@ -26,5 +26,5 @@
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "supabase/functions/_shared/outreach"]
+  "include": ["src", "supabase/functions/_shared/outreach", "supabase/functions/_shared/ai"]
 }

@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Eye, EyeOff, Lock } from 'lucide-react'
 import { useT } from '../i18n'
-import { KEY_PATTERN, removeKey, saveKey, setKeyMode, subscribeVault, vaultStatus, type KeyMode } from '../lib/keyVault'
+import { Link } from 'react-router-dom'
+import { InvalidKeyError, KEY_PATTERN, keyStatus, removeKey, saveKey, setKeyMode, subscribeKey, type KeyMode } from '../lib/aiServer'
 import { resetDemoData } from '../store/db'
 import { updateSettings, useSettings, type Lang } from '../store/settings'
 import { Field, PageHead, Section } from '../components/ui'
@@ -13,7 +14,8 @@ const MASK = typeof CSS !== 'undefined' && CSS.supports('-webkit-text-security',
 export function SettingsPage() {
   const t = useT()
   const settings = useSettings()
-  const vault = useSyncExternalStore(subscribeVault, vaultStatus)
+  const vault = useSyncExternalStore(subscribeKey, keyStatus)
+  const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [show, setShow] = useState(false)
@@ -24,7 +26,15 @@ export function SettingsPage() {
   const submit = async () => {
     const value = draft.trim()
     if (!KEY_PATTERN.test(value)) return setError(t('settings.invalidKey'))
-    await saveKey(value, mode)
+    setSaving(true)
+    try {
+      // Sent once to the server, which checks it with OpenAI and keeps it encrypted.
+      await saveKey(value, mode)
+    } catch (e) {
+      return setError(t(e instanceof InvalidKeyError ? 'settings.keyInvalid' : 'settings.keyError'))
+    } finally {
+      setSaving(false)
+    }
     // Drop the plaintext from component state right away.
     setDraft('')
     setShow(false)
@@ -48,7 +58,14 @@ export function SettingsPage() {
         </Field>
 
         <Field label={t('settings.openaiKey')} group>
-          {showInput ? (
+          {!vault.signedIn && !vault.loading ? (
+            <span className="muted small">
+              {t('settings.keySignIn')}{' '}
+              <Link to="/outreach" style={{ textDecoration: 'underline' }}>
+                {t('settings.keySignInLink')}
+              </Link>
+            </span>
+          ) : showInput ? (
             <form
               className="row-gap"
               style={{ flexWrap: 'nowrap' }}
@@ -79,7 +96,7 @@ export function SettingsPage() {
               <button className="btn icon" type="button" onClick={() => setShow((s) => !s)} aria-label={t(show ? 'common.hide' : 'common.show')}>
                 {show ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
-              <button className="btn primary" type="submit" disabled={!draft.trim()}>
+              <button className="btn primary" type="submit" disabled={!draft.trim() || saving}>
                 {t('common.save')}
               </button>
               {editing && (
@@ -107,7 +124,7 @@ export function SettingsPage() {
                 className="btn small danger"
                 type="button"
                 onClick={() => {
-                  if (confirm(t('settings.removeKeyConfirm'))) void removeKey()
+                  if (confirm(t('settings.removeKeyConfirm'))) void removeKey().catch(() => toast(t('settings.keyError')))
                 }}
               >
                 {t('common.delete')}
@@ -123,14 +140,14 @@ export function SettingsPage() {
                 className={(vault.hasKey && !editing ? vault.mode : mode) === m ? 'active' : ''}
                 onClick={() => {
                   setMode(m)
-                  if (vault.hasKey && !editing) void setKeyMode(m)
+                  if (vault.hasKey && !editing) void setKeyMode(m).catch(() => toast(t('settings.keyError')))
                 }}
               >
                 {t(m === 'device' ? 'settings.keyDevice' : 'settings.keySessionOnly')}
               </button>
             ))}
           </div>
-          <span className="muted small">{!vault.persistent ? t('settings.keySession') : (vault.hasKey && !editing ? vault.mode : mode) === 'session' ? t('settings.keySessionStored') : t('settings.keyStored')}</span>
+          <span className="muted small">{(vault.hasKey && !editing ? vault.mode : mode) === 'session' ? t('settings.keySessionStored') : t('settings.keyStored')}</span>
         </Field>
       </div>
 

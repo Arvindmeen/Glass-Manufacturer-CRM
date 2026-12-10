@@ -44,9 +44,13 @@ export async function requireEditor(req: Request, admin: SupabaseClient, clientI
   return { ok: true as const, user: u.user }
 }
 
-export async function resendKey(admin: SupabaseClient, clientId: string): Promise<string | null> {
-  const { data } = await admin.from('client_secrets').select('api_key').eq('client_id', clientId).eq('provider', 'resend').maybeSingle()
-  return (data?.api_key as string | undefined) ?? null
+/** A client's provider secret, decrypted from Supabase Vault (service role only). */
+export async function clientSecret(admin: SupabaseClient, clientId: string, provider: 'resend' | 'resend_webhook'): Promise<string | null> {
+  const { data, error } = await admin.rpc('client_secret_value', { cid: clientId, prov: provider })
+  if (error) throw error
+  return typeof data === 'string' && data ? data : null
 }
+
+export const resendKey = (admin: SupabaseClient, clientId: string) => clientSecret(admin, clientId, 'resend')
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

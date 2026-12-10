@@ -1,4 +1,17 @@
-# Security & privacy audit — whole CRM (2026-12-08)
+# Security & privacy audit — whole CRM (2026-12-08, keys updated 2026-12-10)
+
+## Update 2026-12-10: every key encrypted on the server, none in the browser
+
+- **OpenAI: each user saves their own key in Settings.** It goes once to the edge function `ai`, which checks it with OpenAI and stores it in **Supabase Vault**, linked to the user's account. After that the browser never holds, sees or sends it. Every AI request goes to the function with the user's sign-in token, and the function adds the key.
+  - *Remember:* kept until the user removes it.
+  - *Until I close the browser:* the stored key is additionally locked with a random code that only that browser tab holds. Once the browser closes, the copy can't be unlocked any more, and it is deleted within 24 h of last use (hourly clean-up job).
+- **Resend:** each client's API key and webhook signing secret moved from a plain-text column into Vault (migration `20261210000014_secrets_in_vault.sql`). The app and its screens are unchanged.
+- **Only the service role (edge functions) can read keys in plain text.** Tables keep only a Vault reference and the last 4 characters. A database copy or backup reveals no key.
+- **The browser no longer talks to OpenAI at all.** `api.openai.com` was removed from the Content-Security-Policy. The browser key store (`keyVault.ts`) only moves a key left by older versions to the server once, then erases it.
+- The Vercel route `/api/ai` (one shared company key) was removed. Nothing is configured on Vercel.
+
+The sections below are the original audit; where they talk about `/api/ai` and `OPENAI_API_KEY`, the update above replaces them.
+
 
 No screen or flow was changed. Everything below is about where secrets live and who may use them.
 

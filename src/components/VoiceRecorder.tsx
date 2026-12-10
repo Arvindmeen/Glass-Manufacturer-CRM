@@ -4,8 +4,7 @@ import { useT } from '../i18n'
 import { aiErrorMessage } from '../lib/aiError'
 import { aiAvailable, transcribe } from '../lib/openai'
 import { useRecorder } from '../lib/useRecorder'
-import { warmUp } from '../lib/keyVault'
-import { serverAIReady } from '../lib/aiServer'
+import { keyStatus } from '../lib/aiServer'
 import { ErrorText } from './ui'
 import { VoiceBar } from './VoiceBar'
 
@@ -46,9 +45,10 @@ export function VoiceRecorder({
   const started = useRef(false)
 
   const begin = () => {
-    if (!aiAvailable()) return setError(t('voice.noKey'))
+    const key = keyStatus()
+    if (!key.signedIn && !key.loading) return setError(t('ai.signIn'))
+    if (!aiAvailable() && !key.loading) return setError(t('voice.noKey'))
     setError('')
-    if (!serverAIReady()) warmUp()
     void rec.start()
   }
 

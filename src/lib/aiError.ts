@@ -1,9 +1,10 @@
 import type { T } from '../i18n'
 import { GuardError } from './guard'
-import { AIHttpError, MissingKeyError } from './openai'
+import { AIHttpError, MissingKeyError, SignInRequiredError } from './openai'
 
 /** User-facing message for any failure of an AI call: what happened and what to do, never raw technical text. */
 export function aiErrorMessage(e: unknown, t: T): string {
+  if (e instanceof SignInRequiredError) return t('ai.signIn')
   if (e instanceof MissingKeyError) return t('voice.noKey')
   if (e instanceof GuardError) return t(`guard.${e.reason}`)
   if (e instanceof AIHttpError) {

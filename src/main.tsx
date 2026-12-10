@@ -5,8 +5,7 @@ import './index.css'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PASSWORD_GATE_ENABLED } from './config'
-import { initServerAI } from './lib/aiServer'
-import { initVault } from './lib/keyVault'
+import { initAIKey } from './lib/aiServer'
 import { initDB } from './store/db'
 import { getSettings } from './store/settings'
 
@@ -19,10 +18,10 @@ const isPublicPage = location.pathname.startsWith('/u/')
 const PasswordGate = lazy(() => import('./components/PasswordGate').then((m) => ({ default: m.PasswordGate })))
 const Gate = PASSWORD_GATE_ENABLED && !isPublicPage ? PasswordGate : Fragment
 
-// Load saved data and decrypt the stored API key before the first render.
-// Whether the server holds the AI key is asked in the background; it never delays the first screen.
-void initServerAI()
-void Promise.all([initDB(), initVault()]).then(() =>
+// Load saved data before the first render. The AI key lives on the server: whether the signed-in
+// user has one is asked in the background and never delays the first screen.
+initAIKey()
+void initDB().then(() =>
   createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

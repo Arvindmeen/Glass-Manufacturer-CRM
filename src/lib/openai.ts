@@ -1,30 +1,24 @@
 import { checkOutput, GUARD_RULES, GuardError, hasForeignScript, languageRule, replyLanguage, takeRateSlot } from './guard'
 import { getSettings } from '../store/settings'
 import { fullName, getDB } from '../store/db'
-import { MissingKeyError, vaultFetch, vaultStatus } from './keyVault'
-import { serverAIFetch, serverAIReady } from './aiServer'
+import { aiRequest, keyStatus, MissingKeyError, SignInRequiredError } from './aiServer'
 
-/** Requests go through the server (/api/ai) when it holds the key, else through vaultFetch. */
-const BASE = 'https://api.openai.com/v1'
+/* Every request goes to the server function `ai`, which adds the user's own key (kept in Vault). */
 export const CHAT_MODEL = 'gpt-4o-mini'
 const TRANSCRIBE_MODELS = ['gpt-4o-mini-transcribe', 'whisper-1']
 
-export { MissingKeyError }
+export { MissingKeyError, SignInRequiredError }
 
-/** AI can run: through the server (key kept there) or with a key saved on this device. */
-export const aiAvailable = () => serverAIReady() || vaultStatus().hasKey
+/** The signed-in user has saved a key on the server. */
+export const aiAvailable = () => keyStatus().hasKey
 
 function requireKey() {
-  if (!aiAvailable()) throw new MissingKeyError()
+  const s = keyStatus()
+  if (!s.signedIn && !s.loading) throw new SignInRequiredError()
+  if (!s.hasKey && !s.loading) throw new MissingKeyError()
 }
 
-/** The server is preferred, so the browser key is not used when the server can do it. */
-async function aiFetch(op: 'chat' | 'transcribe', path: string, init: RequestInit & { headers?: Record<string, string> }) {
-  const viaServer = await serverAIFetch(op, init)
-  // Session expired (401) or AI switched off on the server (503): use the device key if there is one.
-  if (viaServer && !((viaServer.status === 401 || viaServer.status === 503) && vaultStatus().hasKey)) return viaServer
-  return vaultFetch(`${BASE}${path}`, init)
-}
+const aiFetch = (op: 'chat' | 'transcribe', init: RequestInit) => aiRequest(op, init)
 
 /** An HTTP error from OpenAI; `status` lets the UI explain what to do. */
 export class AIHttpError extends Error {
@@ -65,7 +59,7 @@ export async function transcribe(audio: Blob): Promise<string> {
     // Any spoken language is accepted (detected automatically); CRM names help spell names right.
     // The prompt holds names only: English wording in it can make the model translate German speech.
     form.append('prompt', vocabulary())
-    const res = await aiFetch('transcribe', '/audio/transcriptions', {
+    const res = await aiFetch('transcribe', {
       method: 'POST',
       body: form,
     })
@@ -104,7 +98,7 @@ export async function chat(messages: ChatMessage[], opts: { json?: boolean; temp
 async function complete(messages: ChatMessage[], opts: { json?: boolean; temperature?: number }) {
   requireKey()
   takeRateSlot()
-  const res = await aiFetch('chat', '/chat/completions', {
+  const res = await aiFetch('chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
