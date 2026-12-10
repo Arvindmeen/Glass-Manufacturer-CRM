@@ -158,7 +158,7 @@ export function OutreachLeadsPage() {
               </div>
               <div className="chips" style={{ flexWrap: 'nowrap' }}>
                 {!l.email && <span className="chip warn"><MailX size={12} /></span>}
-                {customCount > 0 && <span className="chip" title={Object.keys(l.custom).join(', ')}>{t(customCount === 1 ? 'out.fieldCount1' : 'out.fieldCount', { n: customCount })}</span>}
+                {customCount > 0 && <span className="chip" title={Object.keys(l.custom).join(', ')}>{t('out.fieldCount', { n: customCount })}</span>}
                 {l.source && <span className="chip hide-phone">{l.source}</span>}
               </div>
             </div>

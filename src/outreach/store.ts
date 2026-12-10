@@ -5,6 +5,7 @@ import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
 import { deleteSecret, readSecret } from './secretBox'
 import { applyOps, loadRemote, type Op } from './backend/remote'
+import { rawError } from './errorText'
 
 /*
  * Store for the outreach module. Two modes, same API for the screens:
@@ -214,7 +215,7 @@ export async function reloadRemote() {
     writeCache()
   } catch (e) {
     if (seq !== loadSeq) return
-    const msg = e instanceof Error ? e.message : String(e)
+    const msg = rawError(e)
     // with cached data on screen keep working and only report the failed refresh
     if (status.mode === 'remote' && status.state === 'ready') window.dispatchEvent(new CustomEvent(SYNC_ERROR, { detail: msg }))
     else setStatus({ mode: 'remote', userId: remoteUser, state: 'error', error: msg })

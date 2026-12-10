@@ -17,3 +17,19 @@ describe('translate', () => {
     }
   })
 })
+
+describe('German is complete', () => {
+  // Words German uses as they are (Swiss business usage), and texts without words.
+  const SAME_OK = new Set(['Simap Bot', 'Demo', 'Name', 'Website', 'Person', 'Status', 'Outreach', 'Leads', 'Lead', 'UID', 'Tags', 'Import', 'Text', 'Dashboard', 'Link', 'Spam', 'Supabase · {email}'])
+  const vars = (s: string) => [...s.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g)].map((m) => m[1]).sort().join(',')
+
+  it('has no English text left in the German list', () => {
+    const untranslated = (Object.keys(en) as (keyof typeof en)[]).filter((k) => en[k] === de[k] && /[a-z]{3}/i.test(en[k].replace(/\{\w+\}/g, '')) && !SAME_OK.has(en[k]))
+    expect(untranslated).toEqual([])
+  })
+
+  it('uses the same {placeholders} in both languages', () => {
+    const differ = (Object.keys(en) as (keyof typeof en)[]).filter((k) => vars(en[k]) !== vars(de[k]))
+    expect(differ).toEqual([])
+  })
+})

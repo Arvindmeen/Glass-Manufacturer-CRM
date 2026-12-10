@@ -6,6 +6,7 @@ import { Field } from '../components/ui'
 import { toast } from '../components/uiHooks'
 import { getAuth, sendMagicLink, signInWithPassword, signOut, signUp, startAuth, subscribeAuth, supabaseConfigured } from './backend/supabase'
 import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, SYNC_READ_ONLY, uploadLocalToRemote, useStoreStatus } from './store'
+import { errorDetail, errorText } from './errorText'
 
 const useAuth = () => useSyncExternalStore(subscribeAuth, getAuth)
 
@@ -29,7 +30,7 @@ export function OutreachShell() {
   useEffect(() => {
     const onErr = (e: Event) => {
       const msg = String((e as CustomEvent).detail ?? '')
-      toast(msg === SYNC_READ_ONLY ? t('out.sync.readOnly') : t('out.sync.failed', { msg }))
+      toast(msg === SYNC_READ_ONLY ? t('out.sync.readOnly') : t('out.sync.failed', { msg: errorDetail(t, msg) }))
     }
     window.addEventListener(SYNC_ERROR, onErr)
     // Pick up changes made by teammates when coming back to the tab (at most every 30 s).
@@ -56,7 +57,7 @@ export function OutreachShell() {
           <div className="empty">{t('out.sync.loading')}</div>
         ) : (
           <div className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
-            <div className="error">{t('out.sync.loadFailed', { msg: store.error ?? '' })}</div>
+            <div className="error">{t('out.sync.loadFailed', { msg: errorDetail(t, store.error ?? '') })}</div>
             <span className="muted small">{t('out.sync.migrationsHint')}</span>
             <button className="btn" style={{ justifySelf: 'start' }} onClick={() => void reloadRemote()}>
               <RefreshCw size={16} /> {t('out.sync.retry')}
@@ -128,7 +129,7 @@ function StatusBar() {
                 toast(t('out.sync.uploaded'))
                 setDismissed(true)
               } catch (e) {
-                toast(t('out.sync.failed', { msg: e instanceof Error ? e.message : String(e) }))
+                toast(t('out.sync.failed', { msg: errorDetail(t, e) }))
               } finally {
                 setUploading(false)
               }
@@ -167,7 +168,7 @@ function Login() {
     try {
       await fn()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorText(t, e))
     } finally {
       setBusy(false)
     }

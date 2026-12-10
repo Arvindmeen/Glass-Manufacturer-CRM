@@ -6,6 +6,7 @@ import { formatDate } from '../lib/format'
 import { Field, PageHead, Section } from '../components/ui'
 import { DatePicker, Select } from '../components/Dropdown'
 import { reloadRemote, useOutreach, useStoreStatus } from './store'
+import { errorText } from './errorText'
 import { estimateFinish } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { campaignCounts, fmtDateTime, statusTone } from './campaignUtil'
 import { loadStats, type ReplyRow, type StatsData } from './backend/logs'
@@ -59,11 +60,11 @@ export function OutreachDashboardPage() {
       setError('')
       setUpdated(new Date().toISOString())
     } catch (e) {
-      if (no === requestNo.current) setError(e instanceof Error ? e.message : String(e))
+      if (no === requestNo.current) setError(errorText(t, e))
     } finally {
       if (no === requestNo.current) setLoading(false)
     }
-  }, [remote, clientId, campaignId, from, to])
+  }, [remote, clientId, campaignId, from, to, t])
 
   useEffect(() => {
     // first load and every few minutes; reruns when a filter changes

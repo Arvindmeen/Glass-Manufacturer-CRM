@@ -8,6 +8,7 @@ import { toast } from '../components/uiHooks'
 import { ToggleChips } from '../components/Dropdown'
 import type { Campaign, Lead, OutreachClient, Recipient, RecipientStatus, SendingDomain, Template } from './types'
 import { blankCampaign, deleteCampaign, reloadRemote, saveCampaign, setCampaignStatus, startCampaign, useOutreach, useStoreStatus } from './store'
+import { errorText } from './errorText'
 import { buildContext, checkTemplate, renderTemplate } from './template'
 import { estimateFinish, planRecipients, selectLeads, skipCode, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { footerProblems } from '../../supabase/functions/_shared/outreach/compose.ts'
@@ -140,7 +141,7 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
       toast(t('out.camp.started'))
       if (!initial) navigate(`/outreach/clients/${client.id}/campaigns/${d.id}`, { replace: true })
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e))
+      toast(errorText(t, e))
     } finally {
       setStarting(false)
     }
@@ -385,7 +386,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
     try {
       await setCampaignStatus(c.id, status)
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e))
+      toast(errorText(t, e))
     } finally {
       setBusy(false)
     }
