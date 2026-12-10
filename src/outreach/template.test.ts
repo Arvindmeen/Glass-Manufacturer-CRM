@@ -81,3 +81,13 @@ describe('checkTemplate + leadsMissing', () => {
     expect(res.map((r) => r.missing)).toEqual([[], ['lead.custom.tender_title']])
   })
 })
+
+describe('dash written before a list placeholder', () => {
+  it('does not double the dash', async () => {
+    const { renderTemplate } = await import('../../supabase/functions/_shared/outreach/template.ts')
+    const ctx = { 'product.features': '- A\n- B' } as unknown as Parameters<typeof renderTemplate>[1]
+    const r = renderTemplate({ subject: 's', body: 'Intro\n\n- {{product.features}}' }, ctx)
+    expect(r.text).not.toContain('- - ')
+    expect(r.html).toContain('<li>A</li><li>B</li>')
+  })
+})

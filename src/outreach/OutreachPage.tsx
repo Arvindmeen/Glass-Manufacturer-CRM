@@ -38,7 +38,8 @@ export function OutreachPage() {
       />
       <SearchInput value={q} onChange={setQ} placeholder={t('common.search')} />
       <div className="list">
-        {list.length === 0 && (
+        {list.length === 0 && clients.length > 0 && <div className="empty">{t('common.noMatches')}</div>}
+        {clients.length === 0 && (
           <div className="empty row-gap">
             {t('out.noClients')}
             <button className="btn small primary" onClick={() => setCreating(true)}>

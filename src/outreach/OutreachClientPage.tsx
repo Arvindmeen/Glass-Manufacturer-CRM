@@ -221,7 +221,11 @@ function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
               className="btn small danger ghost"
               onClick={async () => {
                 if (!confirm(t('common.confirmDelete'))) return
-                await removeResendKey(clientId).catch(() => undefined)
+                try {
+                  await removeResendKey(clientId)
+                } catch {
+                  return toast(t('out.key.removeFailed'))
+                }
                 setOpen(true)
                 toast(t('out.key.removed'))
               }}
@@ -231,7 +235,8 @@ function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
           </>
         )}
       </div>
-      {open && (
+      {open && !remote && <span className="muted small">{t('out.key.signIn')}</span>}
+      {open && remote && (
         <form
           className="row-gap"
           onSubmit={(e) => {
@@ -256,7 +261,7 @@ function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
           {invalid && <span className="error" style={{ width: '100%' }}>{t('out.key.invalid')}</span>}
         </form>
       )}
-      <span className="muted" style={{ fontSize: '0.8rem' }}>{t(remote ? 'out.key.noteRemote' : 'out.key.note')}</span>
+      {remote && <span className="muted" style={{ fontSize: '0.8rem' }}>{t('out.key.noteRemote')}</span>}
     </div>
   )
 }

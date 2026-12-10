@@ -3,7 +3,7 @@ import type { Campaign, CampaignBlock, CampaignStatus, Lead, OID, OutreachClient
 import { emptyFilter, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
-import { deleteSecret, readSecret, storeSecret } from './secretBox'
+import { deleteSecret, readSecret } from './secretBox'
 import { applyOps, loadRemote, type Op } from './backend/remote'
 
 /*
@@ -275,6 +275,8 @@ export async function uploadLocalToRemote() {
     if (key) ops.push({ kind: 'secret', clientId: s.clientId, key })
   }
   await applyOps(ops.filter((o) => (o.kind !== 'insert' && o.kind !== 'upsert') || o.rows.length > 0))
+  // The keys are on the server now: no copy stays in this browser.
+  await Promise.all(local.secrets.map((s) => deleteSecret(s.clientId, s.provider).catch(() => undefined)))
   // Uploaded: keep a backup copy, but stop offering it again (the banner came back after reload).
   try {
     const raw = localStorage.getItem(KEY)
@@ -443,10 +445,10 @@ export function deleteDomain(id: OID) {
 
 /* ---------- provider key ---------- */
 
-/** Local: encrypted in this browser. Remote: sent once to Supabase, never readable from the browser again. */
+/** Sent once to Supabase (Vault), never readable from the browser again. Keys are never kept in the browser. */
 export async function setResendKey(clientId: OID, key: string) {
-  if (isRemote()) await applyOps([{ kind: 'secret', clientId, key }])
-  else await storeSecret(clientId, 'resend', key)
+  if (!isRemote()) throw new Error('needs Supabase')
+  await applyOps([{ kind: 'secret', clientId, key }])
   const db = snap.db
   const s: SecretStatus = { clientId, provider: 'resend', keyHint: key.slice(-4), updatedAt: now() }
   commit({ ...db, secrets: [...db.secrets.filter((x) => !(x.clientId === clientId && x.provider === 'resend')), s] })

@@ -255,7 +255,8 @@ export function renderTemplate(tpl: { subject: string; body: string }, ctx: Cont
   const missing = new Set<string>()
   const unknown = new Set<string>([...brokenPlaceholders(tpl.subject), ...brokenPlaceholders(tpl.body)])
   const subjectRaw = substitute(tpl.subject, ctx, missing, unknown)
-  const bodyRaw = substitute(tpl.body, ctx, missing, unknown)
+  // "- {{product.features}}" would give "- - feature": the list values bring their own dash.
+  const bodyRaw = substitute(tpl.body, ctx, missing, unknown).replace(/^(\s*)[-•*]\s+(?=[-•*]\s)/gm, '$1')
   const links: Rendered['links'] = []
   const blocks = toBlocks(bodyRaw, links)
   return {

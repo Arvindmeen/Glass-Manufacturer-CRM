@@ -1,11 +1,7 @@
 /**
- * Local-mode storage for per-client provider keys (Resend).
- *
- * Write-only from the UI's point of view: the key is AES-256-GCM encrypted under a
- * non-extractable WebCrypto key kept in IndexedDB, and only a 4-character hint is exposed.
- * There is no getter for the plain key in the UI layer; `readSecret` exists for the
- * sending code and is replaced in phase 4, when keys move to Supabase (service role only)
- * and never reach the browser again.
+ * Migration only. Older versions kept per-client Resend keys in this browser (AES-256-GCM under a
+ * non-extractable WebCrypto key in IndexedDB). Keys now live only in Supabase Vault: these helpers
+ * read such a leftover key once for the upload to the server and then delete it. Nothing new is stored.
  */
 
 const DB_NAME = 'glasscrm-outreach-secrets'
@@ -44,12 +40,6 @@ async function wrapKey(): Promise<CryptoKey> {
 }
 
 const id = (clientId: string, provider: string) => `${provider}:${clientId}`
-
-export async function storeSecret(clientId: string, provider: string, value: string) {
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: AAD }, await wrapKey(), new TextEncoder().encode(value))
-  await tx('readwrite', (s) => s.put({ iv, data }, id(clientId, provider)))
-}
 
 export async function deleteSecret(clientId: string, provider: string) {
   await tx('readwrite', (s) => s.delete(id(clientId, provider)))
