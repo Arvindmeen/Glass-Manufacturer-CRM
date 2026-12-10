@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fitLines } from './promptBudget'
 import { formatDate } from './format'
-import { dictionary } from './translateData'
+import { dictionary } from './dictionary'
 
 describe('fitLines (AI request size)', () => {
   it('keeps everything that fits, in order', () => {

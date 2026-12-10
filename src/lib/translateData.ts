@@ -2,6 +2,7 @@ import { allTexts, getDB, mapTexts } from '../store/db'
 import { seedTexts } from '../store/seed'
 import { getSettings, type Lang } from '../store/settings'
 import { aiAvailable, translateTexts } from './openai'
+import { dictionary } from './dictionary'
 
 /*
  * The user's own entries follow the app language too. Demo texts switch from the built-in
@@ -11,17 +12,6 @@ import { aiAvailable, translateTexts } from './openai'
 
 const KEY = 'glasscrm:i18n:v1'
 type Memory = Record<Lang, Record<string, string>>
-
-/**
- * A dictionary without a prototype: user texts are its keys, and a text such as "constructor",
- * "toString" or "__proto__" must be an ordinary entry, never an inherited property.
- */
-export function dictionary(from: unknown): Record<string, string> {
-  const out = Object.create(null) as Record<string, string>
-  if (from && typeof from === 'object' && !Array.isArray(from))
-    for (const [k, v] of Object.entries(from)) if (typeof v === 'string') out[k] = v
-  return out
-}
 
 function load(): Memory {
   try {
