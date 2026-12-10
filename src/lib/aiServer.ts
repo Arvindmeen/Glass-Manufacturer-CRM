@@ -57,6 +57,22 @@ export const subscribeKey = (l: () => void) => {
 }
 export const keyStatus = () => status
 
+/** Resolves once the server has said whether the user has a key (at most `maxMs`). */
+export function keyKnown(maxMs = 8000): Promise<void> {
+  if (!status.loading) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      off()
+      resolve()
+    }
+    const off = subscribeKey(() => {
+      if (!status.loading) done()
+    })
+    const timer = setTimeout(done, maxMs)
+  })
+}
+
 function hasStoredSession() {
   try {
     return !!localStorage.getItem(AUTH_STORAGE)
