@@ -41,3 +41,10 @@ describe('formatDate', () => {
     expect(formatDate('2026-12-10', 'en-GB')).toBe('10 Dec 2026')
   })
 })
+
+describe('plainText', () => {
+  it('removes Markdown marks the chat cannot show', async () => {
+    const { plainText } = await import('./plainText')
+    expect(plainText('1. **Send offer**\n## Next\n* item `x`')).toBe('1. Send offer\nNext\n- item x')
+  })
+})

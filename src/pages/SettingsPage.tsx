@@ -58,7 +58,9 @@ export function SettingsPage() {
         </Field>
 
         <Field label={t('settings.openaiKey')} group>
-          {!vault.signedIn && !vault.loading ? (
+          {vault.loading && !editing ? (
+            <span className="muted small">{t('settings.keyChecking')}</span>
+          ) : !vault.signedIn ? (
             <span className="muted small">
               {t('settings.keySignIn')}{' '}
               <Link to="/outreach" style={{ textDecoration: 'underline' }}>

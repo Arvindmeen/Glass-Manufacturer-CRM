@@ -230,7 +230,7 @@ Rules:
 - navigate: when the user wants to see/open/find something ("open Huber", "show my tasks", "find carpentry shops in Thun").
   Route planning: page "companies_map" with routeIds = the company ids to visit. Quote from an email: recordId = email id and extract = true.
 - language: "de" or "en" only when the user asks to switch the app language. Use recordId for one record, query to search a list.
-- answer: write it after the actions and describe only what is in "actions"; never announce something that has no action.
+- answer: write it after the actions and describe only what is in "actions"; never announce something that has no action. The user still reviews and saves the actions, so say what you will do ("I will…", "Ich werde…"), never that it is already done.
 - answer: when the user asks a question, answer briefly from the data below. Overviews are questions too ("show all meetings in November 2026", "which tasks are overdue", "customers without a meeting this month"): filter by date relative to today and list matches (date, company, title), or say there are none; navigate to the matching page if helpful. Also give a one-sentence confirmation of what you will do otherwise. Never invent facts.
 - Understand any language, but write the answer and all text fields in the language of the user's request (see language rule). Omit fields you would leave empty (shorter JSON is faster); use "navigate": null when not navigating. Never invent phone numbers or emails.
 

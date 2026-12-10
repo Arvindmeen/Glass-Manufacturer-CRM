@@ -226,6 +226,7 @@ export const de: Record<TKey, string> = {
   'ai.signIn': 'Melde dich (Outreach) an, um die KI-Funktionen mit deinem eigenen OpenAI-Schlüssel zu nutzen.',
   'settings.keySignIn': 'Melde dich an, um deinen Schlüssel zu speichern. Er wird verschlüsselt auf dem Server gespeichert, nie in diesem Browser.',
   'settings.keySignInLink': 'Anmelden',
+  'settings.keyChecking': 'Wird geprüft…',
   'settings.keyInvalid': 'OpenAI hat diesen Schlüssel nicht akzeptiert. Bitte prüfen und erneut versuchen.',
   'settings.keyError': 'Der Schlüssel konnte nicht gespeichert werden. Bitte erneut versuchen.',
   'settings.keySaved': 'Schlüssel gespeichert',

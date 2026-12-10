@@ -237,6 +237,7 @@ export const en = {
   'ai.signIn': 'Sign in (Outreach) to use the AI features with your own OpenAI key.',
   'settings.keySignIn': 'Sign in to save your key. It is stored encrypted on the server, never in this browser.',
   'settings.keySignInLink': 'Sign in',
+  'settings.keyChecking': 'Checking…',
   'settings.keyInvalid': 'OpenAI did not accept this key. Check it and try again.',
   'settings.keyError': 'The key could not be saved. Please try again.',
   'settings.keySaved': 'Key saved',
