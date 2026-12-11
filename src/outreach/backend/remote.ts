@@ -153,6 +153,14 @@ async function optional(p: Promise<Record<string, unknown>[]>) {
   }
 }
 
+/** The signed-in user's role per client (owner, editor, viewer): hides change buttons for viewers. */
+export async function loadMyRoles(userId: string): Promise<Record<string, string>> {
+  const sb = await getSupabase()
+  const { data, error } = await sb.from('client_members').select('client_id, role').eq('user_id', userId)
+  if (error) throw error
+  return Object.fromEntries(((data ?? []) as { client_id: string; role: string }[]).map((r) => [r.client_id, r.role]))
+}
+
 export async function loadRemote(): Promise<OutreachDB> {
   const sb = await getSupabase()
   const clientsP = selectAll(TABLE.clients)

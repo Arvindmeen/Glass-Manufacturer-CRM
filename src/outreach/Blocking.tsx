@@ -201,7 +201,7 @@ export function CampaignBlocks({ campaign, saved }: { campaign: Campaign; saved:
       title={t('out.blk.title')}
       action={
         saved ? (
-          <button type="button" className="btn small" onClick={() => setAdding(true)}>
+          <button type="button" className="btn small edit-only" onClick={() => setAdding(true)}>
             <Plus size={16} /> {t('out.blk.block')}
           </button>
         ) : undefined
@@ -226,7 +226,7 @@ export function CampaignBlocks({ campaign, saved }: { campaign: Campaign; saved:
                 {isDomainEntry(b.entry) && <span className="chip">{t('out.sup.domain')}</span>}
                 <button
                   type="button"
-                  className="btn small ghost icon"
+                  className="btn small ghost icon edit-only"
                   aria-label={t('common.delete')}
                   title={t('common.delete')}
                   onClick={() => confirm(t('out.blk.confirmRemove', { entry: b.entry })) && removeCampaignBlock(campaign.id, b.entry)}

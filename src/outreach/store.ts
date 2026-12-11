@@ -4,7 +4,7 @@ import { emptyFilter, type PlannedRecipient } from '../../supabase/functions/_sh
 import { emptyLeadFields, type ImportPlan, type LeadFields } from './leadImport'
 import { normalizeDomain, slugify } from './validate'
 import { deleteSecret, readSecret } from './secretBox'
-import { applyOps, loadRemote, type Op } from './backend/remote'
+import { applyOps, loadMyRoles, loadRemote, type Op } from './backend/remote'
 import { rawError } from './errorText'
 import { toPatches } from './patch'
 
@@ -209,8 +209,10 @@ export async function reloadRemote() {
   if (!isRemote()) return
   const seq = ++loadSeq
   try {
-    const db = await loadRemote()
+    // roles only hide buttons (the database enforces them): a failed lookup must not block loading
+    const [db, roles] = await Promise.all([loadRemote(), loadMyRoles(remoteUser).catch(() => null)])
     if (seq !== loadSeq || !isRemote()) return
+    if (roles) myRoles = roles
     snap = { rev: snap.rev + 1, db: sanitize(db) }
     lastLoaded = Date.now()
     setStatus({ mode: 'remote', userId: remoteUser, state: 'ready' })
@@ -298,6 +300,12 @@ const subscribe = (l: () => void) => {
 }
 
 export const useOutreach = () => useSyncExternalStore(subscribe, () => snap.db)
+
+// The signed-in user's role per client (remote mode). Local mode: the browser owner may do everything.
+let myRoles: Record<string, string> = {}
+/** False only for a viewer of this client in Supabase mode. A new client (no role loaded yet) is editable. */
+export const canEditClient = (clientId: string) => !isRemote() || myRoles[clientId] !== 'viewer'
+export const useCanEdit = (clientId: string | undefined) => useSyncExternalStore(subscribe, () => (clientId ? canEditClient(clientId) : true))
 export const getOutreach = () => snap.db
 
 /* ---------- clients ---------- */

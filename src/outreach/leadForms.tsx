@@ -43,7 +43,7 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
         <>
           {!isNew && (
             <button
-              className="btn danger ghost"
+              className="btn danger ghost edit-only"
               type="button"
               onClick={() => {
                 if (confirm(t('common.confirmDelete'))) {
@@ -64,7 +64,7 @@ export function LeadForm({ clientId, lead, onClose }: { clientId: string; lead?:
           <button className="btn" type="button" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" type="submit" form="lead-form" disabled={submitted && !ok}>
+          <button className="btn primary edit-only" type="submit" form="lead-form" disabled={submitted && !ok}>
             {t('common.save')}
           </button>
         </>

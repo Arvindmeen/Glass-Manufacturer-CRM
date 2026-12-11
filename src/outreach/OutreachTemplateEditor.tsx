@@ -128,7 +128,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
           <>
             {initial && (
               <button
-                className="btn danger ghost"
+                className="btn danger ghost edit-only"
                 onClick={() => {
                   if (!confirm(t('common.confirmDelete'))) return
                   deleteTemplate(initial.id)
@@ -138,7 +138,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
                 {t('common.delete')}
               </button>
             )}
-            <button className="btn primary" onClick={save} disabled={!canSave || !dirty}>
+            <button className="btn primary edit-only" onClick={save} disabled={!canSave || !dirty}>
               {t('common.save')}
             </button>
           </>
@@ -180,7 +180,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
           {!d.body.trim() && !d.subject.trim() && (
             <button
               type="button"
-              className="btn small"
+              className="btn small edit-only"
               style={{ justifySelf: 'start' }}
               onClick={() => {
                 const ex = EXAMPLE[lang]

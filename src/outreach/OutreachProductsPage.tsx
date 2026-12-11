@@ -24,7 +24,7 @@ export function OutreachProductsPage() {
         back
         title={`${t('out.products')} · ${client.name}`}
         fabs={
-          <button className="btn primary icon fab-main" onClick={() => setForm('new')} aria-label={t('out.prod.new')}>
+          <button className="btn primary icon fab-main edit-only" onClick={() => setForm('new')} aria-label={t('out.prod.new')}>
             <Plus size={22} />
           </button>
         }
@@ -33,7 +33,7 @@ export function OutreachProductsPage() {
         {list.length === 0 && (
           <div className="empty row-gap">
             {t('out.prod.none')}
-            <button className="btn small primary" onClick={() => setForm('new')}>
+            <button className="btn small primary edit-only" onClick={() => setForm('new')}>
               <Plus size={16} /> {t('out.prod.new')}
             </button>
           </div>
@@ -91,7 +91,7 @@ export function ProductForm({ clientId, product, onClose, onSaved }: { clientId:
         <>
           {!isNew && (
             <button
-              className="btn danger ghost"
+              className="btn danger ghost edit-only"
               type="button"
               onClick={() => {
                 if (confirm(t('common.confirmDelete'))) {
@@ -107,7 +107,7 @@ export function ProductForm({ clientId, product, onClose, onSaved }: { clientId:
           <button className="btn" type="button" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" type="submit" form="product-form" disabled={submitted && !ok}>
+          <button className="btn primary edit-only" type="submit" form="product-form" disabled={submitted && !ok}>
             {t('common.save')}
           </button>
         </>

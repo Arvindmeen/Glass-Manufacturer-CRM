@@ -83,10 +83,10 @@ export function OutreachLeadsPage() {
               <Download size={18} />
               <span className="hide-phone">{t('out.lead.export')}</span>
             </button>
-            <button className="btn" onClick={() => setImporting(true)}>
+            <button className="btn edit-only" onClick={() => setImporting(true)}>
               <Upload size={18} /> {t('out.imp.title')}
             </button>
-            <button className="btn primary icon fab-main" onClick={() => setForm('new')} aria-label={t('out.lead.new')}>
+            <button className="btn primary icon fab-main edit-only" onClick={() => setForm('new')} aria-label={t('out.lead.new')}>
               <Plus size={22} />
             </button>
           </>
@@ -105,7 +105,7 @@ export function OutreachLeadsPage() {
       </div>
 
       {list.length > 0 && (
-        <div className="row-gap" style={{ marginBottom: 8 }}>
+        <div className="row-gap edit-only" style={{ marginBottom: 8 }}>
           <label className="check-row" style={{ minHeight: 32 }}>
             <input
               type="checkbox"
@@ -116,7 +116,7 @@ export function OutreachLeadsPage() {
           </label>
           {selected.size > 0 && (
             <button
-              className="btn small danger"
+              className="btn small danger edit-only"
               onClick={() => {
                 if (!confirm(t('out.lead.confirmDelete', { n: selected.size }))) return
                 deleteLeads([...selected])
@@ -134,7 +134,7 @@ export function OutreachLeadsPage() {
           <div className="empty row-gap">
             {leads.length === 0 ? t('out.lead.none') : t('common.none')}
             {leads.length === 0 && (
-              <button className="btn small primary" onClick={() => setImporting(true)}>
+              <button className="btn small primary edit-only" onClick={() => setImporting(true)}>
                 <Upload size={16} /> {t('out.imp.title')}
               </button>
             )}
@@ -146,7 +146,7 @@ export function OutreachLeadsPage() {
             <div key={l.id} className={`list-item${selected.has(l.id) ? ' selected' : ''}`} role="button" tabIndex={0} onClick={() => setForm(l)} onKeyDown={(e) => e.key === 'Enter' && setForm(l)}>
               <input
                 type="checkbox"
-                className="lead-check"
+                className="lead-check edit-only"
                 checked={selected.has(l.id)}
                 aria-label={l.companyName}
                 onClick={(e) => e.stopPropagation()}

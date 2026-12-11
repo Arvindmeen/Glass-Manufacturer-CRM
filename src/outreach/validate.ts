@@ -1,7 +1,7 @@
 import type { OutreachClient, SendingDomain } from './types'
 
 /** Field-level problems; keys are field names, values are i18n keys. */
-export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.time' | 'out.err.timezone' | 'out.err.website' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
+export type Problems = Partial<Record<string, 'out.err.required' | 'out.err.email' | 'out.err.domain' | 'out.err.fromDomain' | 'out.err.limit' | 'out.err.slug' | 'out.err.slugTaken' | 'out.err.domainTaken' | 'out.err.mainDomain' | 'out.err.time' | 'out.err.timezone' | 'out.err.website' | 'out.err.spacing' | 'out.err.rate' | 'out.err.days' | 'out.err.forwardLoop' | 'out.err.forwardNeeded'>>
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i
 export const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
@@ -71,6 +71,8 @@ export function validateDomain(d: SendingDomain, others: SendingDomain[]): Probl
   if (!domain) p.domain = 'out.err.required'
   else if (!DOMAIN_RE.test(domain)) p.domain = 'out.err.domain'
   else if (others.some((o) => o.id !== d.id && o.clientId === d.clientId && o.domain === domain)) p.domain = 'out.err.domainTaken'
+  // send from a subdomain (mail.firma.ch), never the main domain; a domain saved before this rule may stay
+  else if (!isSubdomain(domain) && !others.some((o) => o.id === d.id && o.domain === domain)) p.domain = 'out.err.mainDomain'
   const from = d.fromEmail.trim().toLowerCase()
   if (!from) p.fromEmail = 'out.err.required'
   else if (!EMAIL_RE.test(from)) p.fromEmail = 'out.err.email'

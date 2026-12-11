@@ -11,12 +11,12 @@ import { mergeEdits } from './patch'
 import { toast } from '../components/uiHooks'
 import { isSubdomain, normalizeDomain, validateClient, validateDomain, type Problems } from './validate'
 
-function FormFooter({ onDelete, onCancel, canSave, busy }: { onDelete?: () => void; onCancel: () => void; canSave: boolean; busy?: boolean }) {
+function FormFooter({ onDelete, onCancel, busy }: { onDelete?: () => void; onCancel: () => void; busy?: boolean }) {
   const t = useT()
   return (
     <>
       {onDelete && (
-        <button className="btn danger ghost" type="button" onClick={onDelete}>
+        <button className="btn danger ghost edit-only" type="button" onClick={onDelete}>
           {t('common.delete')}
         </button>
       )}
@@ -24,7 +24,7 @@ function FormFooter({ onDelete, onCancel, canSave, busy }: { onDelete?: () => vo
       <button className="btn" type="button" onClick={onCancel}>
         {t('common.cancel')}
       </button>
-      <button className="btn primary" type="submit" form="outreach-form" disabled={!canSave || busy}>
+      <button className="btn primary edit-only" type="submit" form="outreach-form" disabled={busy}>
         {t('common.save')}
       </button>
     </>
@@ -78,7 +78,6 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
       wide
       footer={
         <FormFooter
-          canSave={ok}
           busy={busy}
           onCancel={close}
           onDelete={
@@ -132,7 +131,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
         }}
       >
         <div className="row">
-          <Field label={t('out.f.name')}>
+          <Field label={`${t('out.f.name')} *`}>
             <input
               className="input"
               value={d.name}
@@ -145,7 +144,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: OutreachClie
             />
             <Err p={shown} k="name" />
           </Field>
-          <Field label={t('out.f.slug')}>
+          <Field label={`${t('out.f.slug')} *`}>
             <input
               className="input"
               value={d.slug}
@@ -277,7 +276,6 @@ export function DomainForm({ clientId, domain, onClose }: { clientId: string; do
       closing={closing}
       footer={
         <FormFooter
-          canSave={ok}
           onCancel={close}
           onDelete={
             isNew
@@ -304,7 +302,7 @@ export function DomainForm({ clientId, domain, onClose }: { clientId: string; do
           close()
         }}
       >
-        <Field label={t('out.f.domain')}>
+        <Field label={`${t('out.f.domain')} *`}>
           <input
             className="input"
             value={d.domain}
@@ -329,7 +327,7 @@ export function DomainForm({ clientId, domain, onClose }: { clientId: string; do
           <input className="input" value={d.fromName} onChange={(e) => set('fromName', e.target.value)} />
         </Field>
         <div className="row">
-          <Field label={t('out.f.fromEmail')}>
+          <Field label={`${t('out.f.fromEmail')} *`}>
             <input className="input" type="email" value={d.fromEmail} onChange={(e) => set('fromEmail', e.target.value)} spellCheck={false} autoCapitalize="off" />
             <Err p={shown} k="fromEmail" />
           </Field>

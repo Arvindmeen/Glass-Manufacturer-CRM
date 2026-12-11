@@ -66,7 +66,7 @@ export function OutreachClientPage() {
                 {t('out.setActive')}
               </button>
             )}
-            <button className="btn primary icon fab-main" onClick={() => setEditing(true)} aria-label={t('common.edit')}>
+            <button className="btn primary icon fab-main edit-only" onClick={() => setEditing(true)} aria-label={t('common.edit')}>
               <Pencil size={20} />
             </button>
           </>
@@ -128,11 +128,11 @@ export function OutreachClientPage() {
         action={
           <div className="row" style={{ gap: 6 }}>
             {remote && own.length > 0 && secret && (
-              <button className="btn small ghost" onClick={checkDomains} disabled={checking}>
+              <button className="btn small ghost edit-only" onClick={checkDomains} disabled={checking}>
                 <RefreshCw size={16} /> {t('out.dom.check')}
               </button>
             )}
-            <button className="btn small" onClick={() => setDomainForm('new')}>
+            <button className="btn small edit-only" onClick={() => setDomainForm('new')}>
               <Plus size={16} /> {t('common.add')}
             </button>
           </div>
@@ -149,7 +149,11 @@ export function OutreachClientPage() {
                 </div>
               </div>
               <div className="chips" style={{ flexWrap: 'nowrap' }}>
-                {!isSubdomain(d.domain) && <span className="chip warn">!</span>}
+                {!isSubdomain(d.domain) && (
+                  <span className="chip warn" title={t('out.dom.mainWarn')} aria-label={t('out.dom.mainWarn')}>
+                    !
+                  </span>
+                )}
                 <span className={`chip${d.providerStatus === 'verified' ? ' ok' : d.providerStatus === 'failed' ? ' danger' : ''}`}>{t(`out.status.${d.providerStatus}`)}</span>
                 <span className={`chip${d.active ? ' primary' : ''}`}>{d.active ? t('out.perDay', { n: d.dailyLimit }) : t('out.inactive')}</span>
               </div>
@@ -221,11 +225,11 @@ function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
         <span className="grow" />
         {hint && !open && (
           <>
-            <button className="btn small" onClick={() => setOpen(true)}>
+            <button className="btn small edit-only" onClick={() => setOpen(true)}>
               {t('out.key.replace')}
             </button>
             <button
-              className="btn small danger ghost"
+              className="btn small danger ghost edit-only"
               onClick={async () => {
                 if (!confirm(t('common.confirmDelete'))) return
                 try {
@@ -245,7 +249,7 @@ function KeyPanel({ clientId, hint }: { clientId: string; hint?: string }) {
       {open && !remote && <span className="muted small">{t('out.key.signIn')}</span>}
       {open && remote && (
         <form
-          className="row-gap"
+          className="row-gap edit-only"
           onSubmit={(e) => {
             e.preventDefault()
             if (trimmed && !invalid && !busy) void save()

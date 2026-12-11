@@ -1,11 +1,11 @@
 import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { Outlet } from 'react-router-dom'
-import { Cloud, HardDrive, LogOut, RefreshCw, Upload } from 'lucide-react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { Cloud, Eye, HardDrive, LogOut, RefreshCw, Upload } from 'lucide-react'
 import { useT } from '../i18n'
 import { Field } from '../components/ui'
 import { toast } from '../components/uiHooks'
 import { getAuth, needsPassword, sendMagicLink, sendPasswordReset, setPassword, signInWithPassword, signOut, startAuth, subscribeAuth, supabaseConfigured } from './backend/supabase'
-import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, SYNC_READ_ONLY, uploadLocalToRemote, useStoreStatus } from './store'
+import { clearRemoteCache, enterLocal, enterRemote, hideUploadOffer, localSummary, reloadRemote, reloadRemoteIfStale, SYNC_ERROR, SYNC_READ_ONLY, uploadLocalToRemote, useCanEdit, useStoreStatus } from './store'
 import { errorDetail, errorText } from './errorText'
 
 const useAuth = () => useSyncExternalStore(subscribeAuth, getAuth)
@@ -74,10 +74,33 @@ export function OutreachShell() {
   return (
     <>
       <StatusBar />
+      <ViewOnly />
       <Suspense fallback={<div className="empty" />}>
         <Outlet />
       </Suspense>
     </>
+  )
+}
+
+/**
+ * A viewer of the client on screen: says so once, and hides every control marked `edit-only`
+ * (also inside sheets, which render outside this tree). The database refuses changes anyway.
+ */
+function ViewOnly() {
+  const t = useT()
+  const clientId = /^\/outreach\/clients\/([^/]+)/.exec(useLocation().pathname)?.[1]
+  const canEdit = useCanEdit(clientId)
+  useEffect(() => {
+    if (canEdit) return
+    document.body.classList.add('outreach-view-only')
+    return () => document.body.classList.remove('outreach-view-only')
+  }, [canEdit])
+  if (canEdit) return null
+  return (
+    <div className="issue" style={{ alignItems: 'center' }}>
+      <Eye size={16} />
+      <span>{t('out.viewOnly')}</span>
+    </div>
   )
 }
 

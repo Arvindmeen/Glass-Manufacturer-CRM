@@ -39,7 +39,7 @@ export function TestSend({ clientId, templateId, dirty, domains, lead }: { clien
         {usable.length > 1 && (
           <Select variant="compact" label={t('out.test.domain')} value={domain?.id} options={usable.map((d) => ({ value: d.id, label: d.fromEmail }))} onChange={(v) => v && setDomainId(v)} />
         )}
-        <button className="btn" onClick={send} disabled={!!blocker || busy}>
+        <button className="btn edit-only" onClick={send} disabled={!!blocker || busy}>
           <Send size={16} /> {busy ? t('out.test.sending') : t('out.tpl.testSend')}
         </button>
       </div>

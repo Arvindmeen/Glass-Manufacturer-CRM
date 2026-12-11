@@ -24,7 +24,7 @@ export function OutreachTemplatesPage() {
         back
         title={`${t('out.templates')} · ${client.name}`}
         fabs={
-          <button className="btn primary icon fab-main" onClick={() => navigate(`${base}/new`)} aria-label={t('out.tpl.new')}>
+          <button className="btn primary icon fab-main edit-only" onClick={() => navigate(`${base}/new`)} aria-label={t('out.tpl.new')}>
             <Plus size={22} />
           </button>
         }
@@ -33,7 +33,7 @@ export function OutreachTemplatesPage() {
         {list.length === 0 && (
           <div className="empty row-gap">
             {t('out.tpl.none')}
-            <button className="btn small primary" onClick={() => navigate(`${base}/new`)}>
+            <button className="btn small primary edit-only" onClick={() => navigate(`${base}/new`)}>
               <Plus size={16} /> {t('out.tpl.new')}
             </button>
           </div>
@@ -57,7 +57,7 @@ export function OutreachTemplatesPage() {
                 )}
                 <span className="chip hide-phone">{t('out.tpl.requiredCount', { n: check.required.length })}</span>
                 <button
-                  className="btn small ghost icon"
+                  className="btn small ghost icon edit-only"
                   aria-label={t('out.tpl.duplicate')}
                   title={t('out.tpl.duplicate')}
                   onClick={(e) => {

@@ -156,7 +156,7 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
           <>
             {initial && (
               <button
-                className="btn danger ghost"
+                className="btn danger ghost edit-only"
                 onClick={() => {
                   if (!confirm(t('common.confirmDelete'))) return
                   deleteCampaign(initial.id)
@@ -166,10 +166,10 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
                 {t('common.delete')}
               </button>
             )}
-            <button className="btn" onClick={save} disabled={!d.name.trim() || !dirty}>
+            <button className="btn edit-only" onClick={save} disabled={!d.name.trim() || !dirty}>
               {t('common.save')}
             </button>
-            <button className="btn primary" onClick={start} disabled={blockers.length > 0 || starting}>
+            <button className="btn primary edit-only" onClick={start} disabled={blockers.length > 0 || starting}>
               {d.dryRun ? <FlaskConical size={16} /> : <Play size={16} />} {starting ? t('out.test.sending') : d.dryRun ? t('out.camp.startDry') : t('out.camp.start')}
             </button>
           </>
@@ -406,7 +406,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
           <>
             {(c.status === 'completed' || c.status === 'cancelled') && (
               <button
-                className="btn danger ghost"
+                className="btn danger ghost edit-only"
                 onClick={() => {
                   if (!confirm(t('common.confirmDelete'))) return
                   deleteCampaign(c.id)
@@ -420,17 +420,17 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
               <RefreshCw size={16} />
             </button>
             {c.status === 'running' && (
-              <button className="btn" onClick={() => change('paused')} disabled={busy}>
+              <button className="btn edit-only" onClick={() => change('paused')} disabled={busy}>
                 <Pause size={16} /> {t('out.camp.pause')}
               </button>
             )}
             {c.status === 'paused' && (
-              <button className="btn primary" onClick={() => change('running')} disabled={busy}>
+              <button className="btn primary edit-only" onClick={() => change('running')} disabled={busy}>
                 <Play size={16} /> {t('out.camp.resume')}
               </button>
             )}
             {(c.status === 'running' || c.status === 'paused') && (
-              <button className="btn danger" onClick={() => change('cancelled')} disabled={busy}>
+              <button className="btn danger edit-only" onClick={() => change('cancelled')} disabled={busy}>
                 <Square size={16} /> {t('out.camp.cancel')}
               </button>
             )}
@@ -526,7 +526,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
                 <span className={`chip ${r.status === 'sent' || r.status === 'simulated' ? 'ok' : r.status === 'failed' ? 'danger' : r.status === 'skipped' ? 'warn' : ''}`}>{t(`out.rstatus.${r.status}`)}</span>
                 <button
                   type="button"
-                  className="btn small ghost icon"
+                  className="btn small ghost icon edit-only"
                   aria-label={t('out.blk.sheetTitle', { email: r.email })}
                   title={t('out.blk.sheetTitle', { email: r.email })}
                   onClick={(e) => {

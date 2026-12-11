@@ -41,6 +41,12 @@ describe('outreach validation', () => {
     expect(validateDomain(domain({ dailyLimit: 0 }), []).dailyLimit).toBe('out.err.limit')
     expect(validateDomain(domain(), [domain({ id: 'd2' })]).domain).toBe('out.err.domainTaken')
     expect(validateDomain(domain({ replyTo: 'nope' }), []).replyTo).toBe('out.err.email')
+    // main domains are refused (send from mail.…), one saved before the rule may stay
+    expect(validateDomain(domain({ domain: 'acme.ch', fromEmail: 'info@acme.ch' }), []).domain).toBe('out.err.mainDomain')
+    expect(validateDomain(domain({ domain: 'acme.co.uk', fromEmail: 'info@acme.co.uk' }), []).domain).toBe('out.err.mainDomain')
+    expect(validateDomain(domain({ domain: 'mail.acme.co.uk', fromEmail: 'info@mail.acme.co.uk' }), []).domain).toBeUndefined()
+    const legacy = domain({ domain: 'acme.ch', fromEmail: 'info@acme.ch' })
+    expect(validateDomain({ ...legacy, fromName: 'Changed' }, [legacy]).domain).toBeUndefined()
   })
   it('recognises Resend keys', () => {
     expect(RESEND_KEY_RE.test('re_123456789abcdefghij')).toBe(true)

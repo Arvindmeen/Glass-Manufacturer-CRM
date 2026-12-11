@@ -25,7 +25,7 @@ export function OutreachCampaignsPage() {
         back
         title={`${t('out.campaigns')} · ${client.name}`}
         fabs={
-          <button className="btn primary icon fab-main" onClick={() => navigate(`${base}/new`)} aria-label={t('out.camp.new')}>
+          <button className="btn primary icon fab-main edit-only" onClick={() => navigate(`${base}/new`)} aria-label={t('out.camp.new')}>
             <Plus size={22} />
           </button>
         }
@@ -34,7 +34,7 @@ export function OutreachCampaignsPage() {
         {list.length === 0 && (
           <div className="empty row-gap">
             {t('out.camp.none')}
-            <button className="btn small primary" onClick={() => navigate(`${base}/new`)}>
+            <button className="btn small primary edit-only" onClick={() => navigate(`${base}/new`)}>
               <Plus size={16} /> {t('out.camp.new')}
             </button>
           </div>

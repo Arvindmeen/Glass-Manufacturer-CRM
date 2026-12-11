@@ -45,7 +45,7 @@ export function OutreachSuppressionsPage() {
               <Download size={18} />
               <span className="hide-phone">{t('out.lead.export')}</span>
             </button>
-            <button className="btn primary icon fab-main" onClick={() => setAdding(true)} aria-label={t('out.sup.add')}>
+            <button className="btn primary icon fab-main edit-only" onClick={() => setAdding(true)} aria-label={t('out.sup.add')}>
               <Plus size={22} />
             </button>
           </>
@@ -64,7 +64,7 @@ export function OutreachSuppressionsPage() {
             {isDomainEntry(s.email) && <span className="chip">{t('out.sup.domain')}</span>}
             <span className={`chip ${s.reason === 'complaint' || s.reason === 'bounce' ? 'danger' : ''}`}>{t(`out.sup.reason.${s.reason}`)}</span>
             <button
-              className="btn small ghost icon"
+              className="btn small ghost icon edit-only"
               aria-label={t('common.delete')}
               title={t('common.delete')}
               onClick={() => {

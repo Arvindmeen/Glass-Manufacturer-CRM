@@ -51,10 +51,10 @@ export function WebhookPanel({ clientId, hint }: { clientId: string; hint?: stri
         <span className="grow" />
         {hint && !open && (
           <>
-            <button className="btn small" onClick={() => setOpen(true)}>
+            <button className="btn small edit-only" onClick={() => setOpen(true)}>
               {t('out.key.replace')}
             </button>
-            <button className="btn small danger ghost" disabled={busy} onClick={() => confirm(t('common.confirmDelete')) && void save(null)}>
+            <button className="btn small danger ghost edit-only" disabled={busy} onClick={() => confirm(t('common.confirmDelete')) && void save(null)}>
               {t('out.key.remove')}
             </button>
           </>
@@ -77,7 +77,7 @@ export function WebhookPanel({ clientId, hint }: { clientId: string; hint?: stri
       </ol>
       {open && (
         <form
-          className="row-gap"
+          className="row-gap edit-only"
           onSubmit={(e) => {
             e.preventDefault()
             if (trimmed && !invalid && !busy) void save(trimmed)
