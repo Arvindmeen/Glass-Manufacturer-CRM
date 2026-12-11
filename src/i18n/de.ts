@@ -512,6 +512,7 @@ export const de: Record<TKey, string> = {
   'out.camp.variants': "Entwurf · {n} Varianten",
   'out.camp.variants_one': "Entwurf · 1 Variante",
   'out.camp.progress': "{done} von {total} gesendet",
+  'out.camp.progressDry': "{done} von {total} simuliert",
   'out.camp.status.draft': "Entwurf",
   'out.camp.status.running': "Läuft",
   'out.camp.status.paused': "Pausiert",

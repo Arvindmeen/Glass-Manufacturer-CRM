@@ -523,6 +523,7 @@ export const en = {
   'out.camp.variants': "Draft · {n} variants",
   'out.camp.variants_one': "Draft · 1 variant",
   'out.camp.progress': "{done} of {total} sent",
+  'out.camp.progressDry': "{done} of {total} simulated",
   'out.camp.status.draft': "Draft",
   'out.camp.status.running': "Running",
   'out.camp.status.paused': "Paused",

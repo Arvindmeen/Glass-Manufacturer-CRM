@@ -196,15 +196,15 @@ export function OutreachDashboardPage() {
                     <div style={{ width: `${p}%` }} />
                   </div>
                   <div className="sub">
-                    {t('out.camp.progress', { done: n.done, total: n.total })} · {p}%
+                    {t(c.dryRun ? 'out.camp.progressDry' : 'out.camp.progress', { done: n.done, total: n.total })} · {p}%
                     {c.status === 'running' && est?.finish && <> · {t('out.camp.finish', { date: fmtDay(est.finish) })}</>}
                     {c.status === 'paused' && n.open > 0 && <> · {t('out.dash.pausedLeft', { n: n.open })}</>}
                   </div>
                 </div>
                 <div className="chips" style={{ flexWrap: 'nowrap' }}>
                   {c.dryRun && (
-                    <span className="chip" title={t('out.camp.dryRun')}>
-                      <FlaskConical size={12} />
+                    <span className="chip">
+                      <FlaskConical size={12} /> {t('out.camp.dryRunShort')}
                     </span>
                   )}
                   <span className={`chip ${statusTone(c.status)}`}>{t(`out.camp.status.${c.status}`)}</span>

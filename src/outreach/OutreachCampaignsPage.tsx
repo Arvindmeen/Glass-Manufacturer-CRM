@@ -47,13 +47,13 @@ export function OutreachCampaignsPage() {
               <div className="grow">
                 <div className="title">{c.name}</div>
                 <div className="sub">
-                  {c.status === 'draft' ? t('out.camp.variants', { n: c.templateIds.length }) : t('out.camp.progress', { done: n.done, total: n.total })}
+                  {c.status === 'draft' ? t('out.camp.variants', { n: c.templateIds.length }) : t(c.dryRun ? 'out.camp.progressDry' : 'out.camp.progress', { done: n.done, total: n.total })}
                 </div>
               </div>
               <div className="chips" style={{ flexWrap: 'nowrap' }}>
                 {c.dryRun && (
-                  <span className="chip" title={t('out.camp.dryRun')}>
-                    <FlaskConical size={12} />
+                  <span className="chip">
+                    <FlaskConical size={12} /> {t('out.camp.dryRunShort')}
                   </span>
                 )}
                 <span className={`chip ${statusTone(c.status)}`}>{t(`out.camp.status.${c.status}`)}</span>
