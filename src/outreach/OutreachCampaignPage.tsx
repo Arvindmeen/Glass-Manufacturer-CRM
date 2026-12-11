@@ -346,23 +346,26 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
   const leads = new Map(db.leads.map((l) => [l.id, l]))
   const domains = db.domains.filter((x) => c.domainIds.includes(x.id))
   const openRs = rs.filter((r) => r.status === 'queued' || r.status === 'sending')
-  const est = estimateFinish(n.open, client, domains, now, openRs.map((r) => r.email))
+  // This client's emails sent today: they count against the per-recipient-domain cap of today.
+  const sentToday = useMemo(() => {
+    const start = dayStartUtc(client.timezone || 'Europe/Zurich', now).getTime()
+    return db.recipients
+      .filter((r) => r.clientId === client.id && r.sentAt && (r.status === 'sent' || r.status === 'simulated') && new Date(r.sentAt).getTime() >= start)
+      .map((r) => r.email)
+  }, [db.recipients, client, now])
   // Recipient domains that already got the client's daily maximum today: their leads wait for the next day.
   const cappedToday = useMemo(() => {
     const cap = client.maxPerRecipientDomainPerDay
     const out = new Set<string>()
     if (!cap || cap <= 0) return out
-    const start = dayStartUtc(client.timezone || 'Europe/Zurich', now).getTime()
     const count = new Map<string, number>()
-    for (const r of db.recipients) {
-      if (r.clientId !== client.id || !r.sentAt || (r.status !== 'sent' && r.status !== 'simulated')) continue
-      if (new Date(r.sentAt).getTime() < start) continue
-      const d = recipientDomain(r.email)
-      count.set(d, (count.get(d) ?? 0) + 1)
-      if ((count.get(d) ?? 0) >= cap) out.add(d)
-    }
+    for (const e of sentToday) count.set(recipientDomain(e), (count.get(recipientDomain(e)) ?? 0) + 1)
+    for (const [d, k] of count) if (k >= cap) out.add(d)
     return out
-  }, [db.recipients, client, now])
+  }, [sentToday, client])
+  // only domains that still have open leads matter; today's sends there use up today's slots
+  const openDomains = new Set(openRs.map((r) => recipientDomain(r.email)))
+  const est = estimateFinish(n.open, client, domains, now, [...openRs.map((r) => r.email), ...sentToday.filter((e) => openDomains.has(recipientDomain(e)))])
   const pct = n.total ? Math.round((n.done / n.total) * 100) : 0
   const shown = rs.filter((r) => filter === 'all' || r.status === filter || (filter === 'queued' && r.status === 'sending'))
 
