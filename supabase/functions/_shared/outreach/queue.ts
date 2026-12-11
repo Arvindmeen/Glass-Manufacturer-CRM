@@ -106,7 +106,11 @@ export function capDays(emails: string[], cap: number | null): number {
   return Math.max(0, ...[...per.values()].map((n) => Math.ceil(n / cap)))
 }
 
-export function estimateFinish(count: number, client: OutreachClient, domains: Pick<SendingDomain, 'dailyLimit' | 'active'>[], from: Date, emails?: string[]): Estimate {
+/**
+ * Days until `count` emails are out. `emails` (optional) adds the per-recipient-domain cap; `usedToday` is the
+ * number of emails these sending domains already sent today, which leaves less (or nothing) of today's limit.
+ */
+export function estimateFinish(count: number, client: OutreachClient, domains: Pick<SendingDomain, 'dailyLimit' | 'active'>[], from: Date, emails?: string[], usedToday = 0): Estimate {
   const perDay = domains.filter((d) => d.active).reduce((n, d) => n + domainPerDay(client, d), 0)
   const minDays = emails ? capDays(emails, client.maxPerRecipientDomainPerDay) : 0
   if (count <= 0) return { perDay, days: 0, finish: null }
@@ -120,7 +124,9 @@ export function estimateFinish(count: number, client: OutreachClient, domains: P
     const z = zonedParts(at, tz)
     if (!client.sendDays.includes(z.weekday)) continue
     if (i === 0 && z.minutes >= end) continue
-    left -= perDay
+    const capacity = i === 0 ? perDay - usedToday : perDay
+    if (capacity <= 0) continue
+    left -= capacity
     days++
     if (left <= 0 && days >= minDays) return { perDay, days, finish: z.ymd }
   }

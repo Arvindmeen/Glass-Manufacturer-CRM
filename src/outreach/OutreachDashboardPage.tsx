@@ -7,7 +7,7 @@ import { Field, PageHead, Section } from '../components/ui'
 import { DatePicker, Select } from '../components/Dropdown'
 import { reloadRemote, useOutreach, useStoreStatus } from './store'
 import { errorText } from './errorText'
-import { estimateFinish } from '../../supabase/functions/_shared/outreach/queue.ts'
+import { dayStartUtc, estimateFinish } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { campaignCounts, fmtDateTime, statusTone } from './campaignUtil'
 import { loadStats, type ReplyRow, type StatsData } from './backend/logs'
 import { BlockSheet } from './Blocking'
@@ -91,7 +91,9 @@ export function OutreachDashboardPage() {
       const rs = db.recipients.filter((r) => r.campaignId === c.id)
       const n = campaignCounts(rs)
       const open = rs.filter((r) => r.status === 'queued' || r.status === 'sending').map((r) => r.email)
-      const est = client && n.open > 0 ? estimateFinish(n.open, client, db.domains.filter((d) => c.domainIds.includes(d.id)), now, open) : null
+      const start = client ? dayStartUtc(client.timezone || 'Europe/Zurich', now).getTime() : 0
+      const usedToday = db.recipients.filter((r) => r.domainId && c.domainIds.includes(r.domainId) && r.sentAt && (r.status === 'sent' || r.status === 'simulated') && new Date(r.sentAt).getTime() >= start).length
+      const est = client && n.open > 0 ? estimateFinish(n.open, client, db.domains.filter((d) => c.domainIds.includes(d.id)), now, open, usedToday) : null
       return { c, n, est }
     })
     .sort((a, b) => ({ running: 0, paused: 1, completed: 2 })[a.c.status as 'running'] - ({ running: 0, paused: 1, completed: 2 })[b.c.status as 'running'] || b.c.createdAt.localeCompare(a.c.createdAt))

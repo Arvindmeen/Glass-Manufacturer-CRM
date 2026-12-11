@@ -365,7 +365,13 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
   }, [sentToday, client])
   // only domains that still have open leads matter; today's sends there use up today's slots
   const openDomains = new Set(openRs.map((r) => recipientDomain(r.email)))
-  const est = estimateFinish(n.open, client, domains, now, [...openRs.map((r) => r.email), ...sentToday.filter((e) => openDomains.has(recipientDomain(e)))])
+  // emails these sending domains already sent today (any campaign) use up part of today's limit
+  const usedToday = useMemo(() => {
+    const start = dayStartUtc(client.timezone || 'Europe/Zurich', now).getTime()
+    const ids = new Set(c.domainIds)
+    return db.recipients.filter((r) => r.domainId && ids.has(r.domainId) && r.sentAt && (r.status === 'sent' || r.status === 'simulated') && new Date(r.sentAt).getTime() >= start).length
+  }, [db.recipients, c.domainIds, client, now])
+  const est = estimateFinish(n.open, client, domains, now, [...openRs.map((r) => r.email), ...sentToday.filter((e) => openDomains.has(recipientDomain(e)))], usedToday)
   const pct = n.total ? Math.round((n.done / n.total) * 100) : 0
   const shown = rs.filter((r) => filter === 'all' || r.status === filter || (filter === 'queued' && r.status === 'sending'))
 

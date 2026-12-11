@@ -65,6 +65,15 @@ describe('capacity and estimate', () => {
     expect(estimateFinish(30, client(), [{ dailyLimit: 30, active: true }, { dailyLimit: 50, active: false }], monEvening)).toEqual({ perDay: 30, days: 1, finish: '2026-12-08' })
     expect(estimateFinish(10, client(), [], monEvening).finish).toBeNull()
   })
+  it('leaves out what the domains already sent today', () => {
+    const monMorning = new Date('2026-12-07T06:00:00Z')
+    const one = [{ dailyLimit: 30, active: true }]
+    // 162 left, today's 30 already out → Tue–Fri (120) + next Mon/Tue
+    expect(estimateFinish(162, client(), one, monMorning, undefined, 30).finish).toBe('2026-12-15')
+    expect(estimateFinish(162, client(), one, monMorning).finish).toBe('2026-12-14')
+    // half of today's limit left
+    expect(estimateFinish(15, client(), one, monMorning, undefined, 15).finish).toBe('2026-12-07')
+  })
   it('counts the per-recipient-domain cap', () => {
     const monMorning = new Date('2026-12-07T06:00:00Z')
     const emails = ['a@same.ch', 'b@same.ch', 'c@SAME.ch', 'd@other.ch']
