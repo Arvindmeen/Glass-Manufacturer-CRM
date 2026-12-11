@@ -10,7 +10,7 @@ import type { Campaign, Lead, OutreachClient, Recipient, RecipientStatus, Sendin
 import { blankCampaign, deleteCampaign, reloadRemote, saveCampaign, setCampaignStatus, startCampaign, useOutreach, useStoreStatus } from './store'
 import { errorText } from './errorText'
 import { buildContext, checkTemplate, renderTemplate } from './template'
-import { estimateFinish, planRecipients, selectLeads, skipCode, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
+import { dayStartUtc, estimateFinish, planRecipients, recipientDomain, selectLeads, skipCode, type PlannedRecipient } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { footerProblems } from '../../supabase/functions/_shared/outreach/compose.ts'
 import { campaignCounts, fmtDateTime, pauseText, skipText, statusTone } from './campaignUtil'
 import { loadCampaignMessages, type MessageRow } from './backend/logs'
@@ -95,7 +95,7 @@ function Builder({ client, initial }: { client: OutreachClient; initial?: Campai
   const byReason = new Map<string, number>()
   for (const s of skipped) byReason.set(skipCode(s.skipReason), (byReason.get(skipCode(s.skipReason)) ?? 0) + 1)
   const chosenDomains = domains.filter((x) => d.domainIds.includes(x.id))
-  const est = estimateFinish(queued.length, client, chosenDomains, now)
+  const est = estimateFinish(queued.length, client, chosenDomains, now, queued.map((p) => p.email))
   const footer = footerProblems(client)
   const hasKey = db.secrets.some((s) => s.clientId === client.id && s.provider === 'resend')
 
@@ -345,7 +345,24 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
   const templates = new Map(db.templates.map((x) => [x.id, x]))
   const leads = new Map(db.leads.map((l) => [l.id, l]))
   const domains = db.domains.filter((x) => c.domainIds.includes(x.id))
-  const est = estimateFinish(n.open, client, domains, now)
+  const openRs = rs.filter((r) => r.status === 'queued' || r.status === 'sending')
+  const est = estimateFinish(n.open, client, domains, now, openRs.map((r) => r.email))
+  // Recipient domains that already got the client's daily maximum today: their leads wait for the next day.
+  const cappedToday = useMemo(() => {
+    const cap = client.maxPerRecipientDomainPerDay
+    const out = new Set<string>()
+    if (!cap || cap <= 0) return out
+    const start = dayStartUtc(client.timezone || 'Europe/Zurich', now).getTime()
+    const count = new Map<string, number>()
+    for (const r of db.recipients) {
+      if (r.clientId !== client.id || !r.sentAt || (r.status !== 'sent' && r.status !== 'simulated')) continue
+      if (new Date(r.sentAt).getTime() < start) continue
+      const d = recipientDomain(r.email)
+      count.set(d, (count.get(d) ?? 0) + 1)
+      if ((count.get(d) ?? 0) >= cap) out.add(d)
+    }
+    return out
+  }, [db.recipients, client, now])
   const pct = n.total ? Math.round((n.done / n.total) * 100) : 0
   const shown = rs.filter((r) => filter === 'all' || r.status === filter || (filter === 'queued' && r.status === 'sending'))
 
@@ -503,7 +520,7 @@ function CampaignDetail({ campaign: c, client }: { campaign: Campaign; client: O
           {shown.length === 0 && <div className="empty">—</div>}
           {shown.slice(0, SHOW).map((r: Recipient) => {
             const lead = r.leadId ? leads.get(r.leadId) : undefined
-            const detail = r.status === 'skipped' ? skipText(t, r.skipReason) : r.lastError || (r.sentAt ? fmtDateTime(r.sentAt, locale, true) : '')
+            const detail = r.status === 'skipped' ? skipText(t, r.skipReason) : r.status === 'queued' && cappedToday.has(recipientDomain(r.email)) ? t('out.camp.waitDomainCap') : r.lastError || (r.sentAt ? fmtDateTime(r.sentAt, locale, true) : '')
             return (
               <div
                 key={r.id}

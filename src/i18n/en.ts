@@ -553,6 +553,7 @@ export const en = {
   'out.camp.needName': "Give the campaign a name.",
   'out.camp.needTemplate': "Choose at least one template.",
   'out.camp.needDomain': "Choose at least one active sending domain.",
+  'out.camp.waitDomainCap': "Waits for the next sending day: this recipient domain already got today's maximum",
   'out.camp.needRecipients': "No lead can be emailed with this selection.",
   'out.camp.needSupabase': "Starting a campaign needs the Supabase connection.",
   'out.camp.start': "Start sending",

@@ -88,8 +88,10 @@ export function OutreachDashboardPage() {
     .filter((c) => (!clientId || c.clientId === clientId) && (!campaignId || c.id === campaignId))
     .map((c) => {
       const client = db.clients.find((x) => x.id === c.clientId)
-      const n = campaignCounts(db.recipients.filter((r) => r.campaignId === c.id))
-      const est = client && n.open > 0 ? estimateFinish(n.open, client, db.domains.filter((d) => c.domainIds.includes(d.id)), now) : null
+      const rs = db.recipients.filter((r) => r.campaignId === c.id)
+      const n = campaignCounts(rs)
+      const open = rs.filter((r) => r.status === 'queued' || r.status === 'sending').map((r) => r.email)
+      const est = client && n.open > 0 ? estimateFinish(n.open, client, db.domains.filter((d) => c.domainIds.includes(d.id)), now, open) : null
       return { c, n, est }
     })
     .sort((a, b) => ({ running: 0, paused: 1, completed: 2 })[a.c.status as 'running'] - ({ running: 0, paused: 1, completed: 2 })[b.c.status as 'running'] || b.c.createdAt.localeCompare(a.c.createdAt))

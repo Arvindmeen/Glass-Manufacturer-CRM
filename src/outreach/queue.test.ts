@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayStartUtc, domainPerDay, estimateFinish, inSendWindow, planRecipients, selectLeads, skipCode, spacingMs, zonedParts } from '../../supabase/functions/_shared/outreach/queue.ts'
+import { capDays, dayStartUtc, domainPerDay, estimateFinish, inSendWindow, planRecipients, selectLeads, skipCode, spacingMs, zonedParts } from '../../supabase/functions/_shared/outreach/queue.ts'
 import { emptyFilter } from '../../supabase/functions/_shared/outreach/queue.ts'
 import type { Lead, OutreachClient } from './types'
 
@@ -64,6 +64,16 @@ describe('capacity and estimate', () => {
     const monEvening = new Date('2026-12-07T18:00:00Z')
     expect(estimateFinish(30, client(), [{ dailyLimit: 30, active: true }, { dailyLimit: 50, active: false }], monEvening)).toEqual({ perDay: 30, days: 1, finish: '2026-12-08' })
     expect(estimateFinish(10, client(), [], monEvening).finish).toBeNull()
+  })
+  it('counts the per-recipient-domain cap', () => {
+    const monMorning = new Date('2026-12-07T06:00:00Z')
+    const emails = ['a@same.ch', 'b@same.ch', 'c@SAME.ch', 'd@other.ch']
+    expect(capDays(emails, 1)).toBe(3)
+    expect(capDays(emails, 2)).toBe(2)
+    expect(capDays(emails, null)).toBe(0)
+    // 4 emails fit into one day by volume, but same.ch may only get 1 a day → Mon, Tue, Wed
+    expect(estimateFinish(4, client({ maxPerRecipientDomainPerDay: 1 }), [{ dailyLimit: 30, active: true }], monMorning, emails).finish).toBe('2026-12-09')
+    expect(estimateFinish(4, client(), [{ dailyLimit: 30, active: true }], monMorning, emails).finish).toBe('2026-12-07')
   })
 })
 

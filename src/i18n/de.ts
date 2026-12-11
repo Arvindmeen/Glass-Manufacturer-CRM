@@ -542,6 +542,7 @@ export const de: Record<TKey, string> = {
   'out.camp.needName': "Der Kampagne einen Namen geben.",
   'out.camp.needTemplate': "Mindestens eine Vorlage wählen.",
   'out.camp.needDomain': "Mindestens eine aktive Versanddomain wählen.",
+  'out.camp.waitDomainCap': "Wartet auf den nächsten Versandtag: Diese Empfänger-Domain hat heute schon das Maximum erhalten",
   'out.camp.needRecipients': "Mit dieser Auswahl kann kein Lead angeschrieben werden.",
   'out.camp.needSupabase': "Zum Starten einer Kampagne braucht es die Supabase-Verbindung.",
   'out.camp.start': "Versand starten",

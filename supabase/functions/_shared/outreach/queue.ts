@@ -92,8 +92,23 @@ export interface Estimate {
  * When will `count` emails be out? Walks the calendar over the client's send days; today counts
  * only while the window is not over. Approximation: assumes full capacity on every send day.
  */
-export function estimateFinish(count: number, client: OutreachClient, domains: Pick<SendingDomain, 'dailyLimit' | 'active'>[], from: Date): Estimate {
+/** Part of an address after the @ (lower case). */
+export const recipientDomain = (email: string) => email.slice(email.lastIndexOf('@') + 1).trim().toLowerCase()
+
+/**
+ * Sending days the per-recipient-domain cap needs on its own: e.g. 3 leads at one company with
+ * a cap of 1 per day take at least 3 days, however many sending domains there are.
+ */
+export function capDays(emails: string[], cap: number | null): number {
+  if (!cap || cap <= 0) return 0
+  const per = new Map<string, number>()
+  for (const e of emails) per.set(recipientDomain(e), (per.get(recipientDomain(e)) ?? 0) + 1)
+  return Math.max(0, ...[...per.values()].map((n) => Math.ceil(n / cap)))
+}
+
+export function estimateFinish(count: number, client: OutreachClient, domains: Pick<SendingDomain, 'dailyLimit' | 'active'>[], from: Date, emails?: string[]): Estimate {
   const perDay = domains.filter((d) => d.active).reduce((n, d) => n + domainPerDay(client, d), 0)
+  const minDays = emails ? capDays(emails, client.maxPerRecipientDomainPerDay) : 0
   if (count <= 0) return { perDay, days: 0, finish: null }
   if (perDay <= 0 || client.sendDays.length === 0) return { perDay, days: 0, finish: null }
   let left = count
@@ -107,7 +122,7 @@ export function estimateFinish(count: number, client: OutreachClient, domains: P
     if (i === 0 && z.minutes >= end) continue
     left -= perDay
     days++
-    if (left <= 0) return { perDay, days, finish: z.ymd }
+    if (left <= 0 && days >= minDays) return { perDay, days, finish: z.ymd }
   }
   return { perDay, days, finish: null }
 }
