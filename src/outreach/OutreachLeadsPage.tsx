@@ -46,7 +46,7 @@ export function OutreachLeadsPage() {
             (!source || l.source === source) &&
             (!tag || l.tags.includes(tag)) &&
             (!noEmail || !l.email) &&
-            matches(q, l.companyName, l.email, l.contactName, l.purpose, l.uid, l.address, l.researchNote, ...Object.values(l.custom)),
+            matches(q, l.companyName, l.email, l.contactName, l.purpose, l.uid, l.address, l.researchNote, l.source, l.legalForm, l.website, l.canton, ...l.tags, ...Object.values(l.custom)),
         )
         .sort((a, b) => a.companyName.localeCompare(b.companyName)),
     [leads, canton, source, tag, noEmail, q],

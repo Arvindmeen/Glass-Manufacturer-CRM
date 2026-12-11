@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { leadsToCSV, mapRow, normalizeUid, parseCSV, parseLeadFile, planImport } from './leadImport'
+import { extraColumns, leadsToCSV, mapRow, normalizeUid, parseCSV, parseLeadFile, planImport } from './leadImport'
 import type { Lead } from './types'
 
 const existing = (o: Partial<Lead>): Lead => ({
@@ -93,5 +93,21 @@ describe('round trip', () => {
   })
   it('normalizeUid keeps non-Swiss ids', () => {
     expect(normalizeUid('DE123')).toBe('DE123')
+  })
+})
+
+describe('extra columns', () => {
+  const rows = parseLeadFile('company_name,email,Tender Title,custom.lot,lot,id,created_at,empty\nA AG,a@x.ch,Schulhaus,Los 1,ignored,42,2026-01-01,\nB AG,b@x.ch,,Los 2,,,,')
+
+  it('keeps columns that are no lead field as custom fields', () => {
+    const r = mapRow(rows[0]!)
+    expect('fields' in r && r.fields.custom).toEqual({ tender_title: 'Schulhaus', lot: 'Los 1' })
+  })
+
+  it('lets an explicit custom.<key> column win and skips system and empty columns', () => {
+    expect(extraColumns(rows)).toEqual(['lot', 'tender_title'])
+    const plan = planImport(rows, [], 'skip')
+    expect(plan.extraColumns).toEqual(['lot', 'tender_title'])
+    expect(plan.add[1]?.custom).toEqual({ lot: 'Los 2' })
   })
 })

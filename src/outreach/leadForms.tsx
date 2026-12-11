@@ -310,6 +310,7 @@ export function ImportSheet({ clientId, onClose }: { clientId: string; onClose: 
             <ReportRow label={t('out.imp.dupFile')} value={plan.duplicatesInFile.length} tone={plan.duplicatesInFile.length ? 'warn' : undefined} detail={plan.duplicatesInFile.slice(0, 8).map((d) => `#${d.row} ${d.key}`).join(', ')} />
             <ReportRow label={t('out.imp.invalid')} value={plan.invalid.length} tone={plan.invalid.length ? 'danger' : undefined} detail={plan.invalid.slice(0, 8).map((d) => `#${d.row} ${t(ERR_KEY[d.error])}`).join(', ')} />
             <ReportRow label={t('out.imp.noEmail')} value={plan.withoutEmail} tone={plan.withoutEmail ? 'warn' : undefined} />
+            {plan.extraColumns.length > 0 && <ReportRow label={t('out.imp.extra')} value={plan.extraColumns.length} tone="primary" detail={plan.extraColumns.join(', ')} />}
           </div>
         )}
       </div>

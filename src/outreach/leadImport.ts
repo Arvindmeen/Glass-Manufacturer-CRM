@@ -46,6 +46,26 @@ const COLUMNS: Record<string, TextField | 'tags' | 'custom'> = {
 
 const headerKey = (h: string) => h.trim().toLowerCase().replace(/[\s-]+/g, '_')
 
+/** Database/system columns (e.g. from an export of another tool): never turned into custom fields. */
+const RESERVED = new Set(['id', 'client_id', 'lead_id', 'created_at', 'updated_at'])
+
+/**
+ * A column that is no lead field (e.g. `tender_title` without the `custom.` prefix): its values
+ * are kept as a custom field instead of being dropped. Returns the custom key, or '' if ignored.
+ */
+function extraKey(rawKey: string): string {
+  const key = headerKey(rawKey)
+  if (key in COLUMNS || key.startsWith('custom.') || key.startsWith('custom_') || RESERVED.has(key)) return ''
+  return customKey(key)
+}
+
+/** Custom-field names the file adds through such extra columns (shown in the import report). */
+export function extraColumns(rows: RawRow[]): string[] {
+  const out = new Set<string>()
+  for (const r of rows) for (const [k, v] of Object.entries(r)) if (str(v) && extraKey(k)) out.add(extraKey(k))
+  return [...out].sort()
+}
+
 /* ---------- CSV ---------- */
 
 function detectDelimiter(text: string) {
@@ -174,6 +194,7 @@ export type RowError = 'company' | 'email'
 
 export function mapRow(raw: RawRow): { fields: LeadFields } | { error: RowError } {
   const f = emptyLeadFields()
+  const extras: LeadCustom = {}
   for (const [rawKey, value] of Object.entries(raw)) {
     const key = headerKey(rawKey)
     if (key.startsWith('custom.') || key.startsWith('custom_') && !(key in COLUMNS)) {
@@ -183,11 +204,18 @@ export function mapRow(raw: RawRow): { fields: LeadFields } | { error: RowError 
       continue
     }
     const target = COLUMNS[key]
-    if (!target) continue
+    if (!target) {
+      const ek = extraKey(rawKey)
+      const v = str(value)
+      // an explicit custom.<key> column of the same name wins
+      if (ek && v && !(ek in f.custom)) extras[ek] = v
+      continue
+    }
     if (target === 'tags') f.tags = normalizeTags(value)
     else if (target === 'custom') f.custom = { ...toCustom(value), ...f.custom }
     else if (!f[target]) f[target] = str(value)
   }
+  f.custom = { ...extras, ...f.custom }
   f.email = f.email.toLowerCase().replace(/^mailto:/, '')
   f.canton = f.canton.toUpperCase()
   f.uid = normalizeUid(f.uid)
@@ -210,6 +238,8 @@ export interface ImportPlan {
   invalid: { row: number; error: RowError }[]
   withoutEmail: number
   total: number
+  /** Columns that are no lead field, saved as custom fields. */
+  extraColumns: string[]
 }
 
 const dedupKey = (f: Pick<LeadFields, 'email' | 'uid'>) =>
@@ -227,7 +257,7 @@ export function mergeLead(existing: LeadFields, incoming: LeadFields): LeadField
 
 /** Row numbers in the plan are 1-based data rows (CSV header not counted). */
 export function planImport(rows: RawRow[], existing: Lead[], mode: DuplicateMode): ImportPlan {
-  const plan: ImportPlan = { add: [], update: [], skippedExisting: 0, duplicatesInFile: [], invalid: [], withoutEmail: 0, total: rows.length }
+  const plan: ImportPlan = { add: [], update: [], skippedExisting: 0, duplicatesInFile: [], invalid: [], withoutEmail: 0, total: rows.length, extraColumns: extraColumns(rows) }
   const byKey = new Map<string, Lead>()
   for (const l of existing) {
     if (l.email) byKey.set(`e:${l.email.toLowerCase()}`, l)
