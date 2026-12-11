@@ -51,7 +51,8 @@ export const WEBSITE_RE = /^(https?:\/\/)?([a-z0-9](-?[a-z0-9])*\.)+[a-z]{2,}(:\
 export function validateClient(c: OutreachClient, others: OutreachClient[]): Problems {
   const p: Problems = {}
   if (!c.name.trim()) p.name = 'out.err.required'
-  if (!SLUG_RE.test(c.slug)) p.slug = 'out.err.slug'
+  if (!c.slug) p.slug = 'out.err.required'
+  else if (!SLUG_RE.test(c.slug)) p.slug = 'out.err.slug'
   else if (others.some((o) => o.id !== c.id && o.slug === c.slug)) p.slug = 'out.err.slugTaken'
   if (!TIME_RE.test(c.sendStart) || !TIME_RE.test(c.sendEnd) || c.sendStart >= c.sendEnd) p.sendWindow = 'out.err.time'
   if (!isValidTimeZone(c.timezone)) p.timezone = 'out.err.timezone'
