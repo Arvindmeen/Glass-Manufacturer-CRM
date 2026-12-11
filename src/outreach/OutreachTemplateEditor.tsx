@@ -11,6 +11,7 @@ import { blankTemplate, deleteTemplate, saveTemplate, useOutreach } from './stor
 import { buildContext, checkTemplate, leadsMissing, PLACEHOLDER_PATHS, renderTemplate, type Block, type Inline } from './template'
 import { customKey } from './leadImport'
 import { TestSend } from './TestSend'
+import { footerProblems } from '../../supabase/functions/_shared/outreach/compose.ts'
 
 const EXAMPLE: Record<'de' | 'en', { name: string; subject: string; body: string }> = {
   de: {
@@ -232,6 +233,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
             }
           >
             {!lead && <div className="card empty">{t('out.tpl.noLeads')}</div>}
+            {footerProblems(client).length > 0 && <Issue tone="danger">{t('out.footerMissing')}</Issue>}
             {lead && preview.missing.length > 0 && (
               <Issue tone="danger">{t('out.tpl.wouldSkip', { list: preview.missing.join(', ') })}</Issue>
             )}
@@ -259,7 +261,7 @@ function Editor({ clientId, initial }: { clientId: string; initial?: Template })
                 ))}
               </div>
             )}
-            <TestSend clientId={clientId} templateId={saved?.id} dirty={dirty} domains={db.domains.filter((x) => x.clientId === clientId)} lead={lead} />
+            <TestSend footerOk={footerProblems(client).length === 0} clientId={clientId} templateId={saved?.id} dirty={dirty} domains={db.domains.filter((x) => x.clientId === clientId)} lead={lead} />
           </Section>
 
           {leads.length > 0 && (

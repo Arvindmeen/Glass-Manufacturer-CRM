@@ -9,7 +9,7 @@ import { fnErrorText, sendTest } from './backend/functions'
 import type { Lead, SendingDomain } from './types'
 
 /** "Test send to me" in the template editor: the saved template, rendered for the preview lead. */
-export function TestSend({ clientId, templateId, dirty, domains, lead }: { clientId: string; templateId?: string; dirty: boolean; domains: SendingDomain[]; lead: Lead | null }) {
+export function TestSend({ footerOk = true, clientId, templateId, dirty, domains, lead }: { footerOk?: boolean; clientId: string; templateId?: string; dirty: boolean; domains: SendingDomain[]; lead: Lead | null }) {
   const t = useT()
   const status = useStoreStatus()
   const auth = useSyncExternalStore(subscribeAuth, getAuth)
@@ -23,7 +23,7 @@ export function TestSend({ clientId, templateId, dirty, domains, lead }: { clien
   const hasKey = useOutreach().secrets.some((s) => s.clientId === clientId && s.provider === 'resend')
 
   const blocker =
-    status.mode !== 'remote' ? t('out.test.needsSupabase') : !hasKey ? t('out.fn.no_provider_key') : !templateId || dirty ? t('out.test.saveFirst') : !domain ? t('out.noDomains') : ''
+    status.mode !== 'remote' ? t('out.test.needsSupabase') : !hasKey ? t('out.fn.no_provider_key') : !footerOk ? t('out.fn.footer_incomplete') : !templateId || dirty ? t('out.test.saveFirst') : !domain ? t('out.noDomains') : ''
 
   const send = async () => {
     if (blocker || !templateId || !domain) return
