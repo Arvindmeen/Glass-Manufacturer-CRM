@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { CheckCircle2, MailX } from 'lucide-react'
+import { CheckCircle2, LinkIcon, MailX } from 'lucide-react'
 import { confirmUnsubscribe } from './backend/functions'
 
 /**
@@ -10,14 +10,15 @@ import { confirmUnsubscribe } from './backend/functions'
  */
 export function UnsubscribePage() {
   const { token = '' } = useParams()
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'test' | 'error'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'test' | 'invalid' | 'error'>('idle')
   const [company, setCompany] = useState('')
 
   const confirm = async () => {
     setState('busy')
     const r = await confirmUnsubscribe(token)
     setCompany(r.company ?? '')
-    setState(r.ok ? (r.test ? 'test' : 'done') : 'error')
+    // a broken or incomplete link cannot work on a second try: say so instead of showing the button again
+    setState(r.ok ? (r.test ? 'test' : 'done') : r.error === 'invalid_token' || r.error === 'not_found' ? 'invalid' : 'error')
   }
 
   return (
@@ -30,6 +31,13 @@ export function UnsubscribePage() {
             <p>{company ? `Sie erhalten keine weiteren E-Mails von ${company}.` : 'Sie erhalten keine weiteren E-Mails von uns.'}</p>
             <p className="muted" lang="en">{company ? `You have been unsubscribed and will not receive further emails from ${company}.` : 'You have been unsubscribed and will not receive further emails from us.'}</p>
             {state === 'test' && <p className="muted small">Test-E-Mail: es wurde nichts gespeichert. / Test email: nothing was recorded.</p>}
+          </>
+        ) : state === 'invalid' || !token ? (
+          <>
+            <LinkIcon size={36} className="unsub-icon" />
+            <h1>Link ungültig</h1>
+            <p>Dieser Abmelde-Link ist unvollständig oder ungültig. Bitte öffnen Sie den Link direkt aus der E-Mail – oder antworten Sie einfach auf die E-Mail mit «Abmelden».</p>
+            <p className="muted" lang="en">This unsubscribe link is incomplete or not valid. Please open the link straight from the email – or simply reply to the email with “unsubscribe”.</p>
           </>
         ) : (
           <>
