@@ -3,7 +3,7 @@ import { AlertTriangle, Send } from 'lucide-react'
 import { useT } from '../i18n'
 import { toast } from '../components/uiHooks'
 import { Select } from '../components/Dropdown'
-import { useStoreStatus } from './store'
+import { useOutreach, useStoreStatus } from './store'
 import { getAuth, subscribeAuth } from './backend/supabase'
 import { fnErrorText, sendTest } from './backend/functions'
 import type { Lead, SendingDomain } from './types'
@@ -19,9 +19,11 @@ export function TestSend({ clientId, templateId, dirty, domains, lead }: { clien
   const [error, setError] = useState('')
   const domain = usable.find((d) => d.id === domainId) ?? usable[0]
   const me = auth.status === 'signed-in' ? auth.session.user.email ?? '' : ''
+  // said before the click: without the client's Resend key the server cannot send
+  const hasKey = useOutreach().secrets.some((s) => s.clientId === clientId && s.provider === 'resend')
 
   const blocker =
-    status.mode !== 'remote' ? t('out.test.needsSupabase') : !templateId || dirty ? t('out.test.saveFirst') : !domain ? t('out.noDomains') : ''
+    status.mode !== 'remote' ? t('out.test.needsSupabase') : !hasKey ? t('out.fn.no_provider_key') : !templateId || dirty ? t('out.test.saveFirst') : !domain ? t('out.noDomains') : ''
 
   const send = async () => {
     if (blocker || !templateId || !domain) return

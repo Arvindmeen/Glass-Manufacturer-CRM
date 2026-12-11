@@ -7,6 +7,7 @@ import { useClosing } from '../components/uiHooks'
 import type { Product, ProductLink } from './types'
 import { blankProduct, deleteProduct, saveProduct, useOutreach } from './store'
 import { customKey } from './leadImport'
+import { normalizeWebsite } from './leadImport'
 
 /** /outreach/clients/:id/products */
 export function OutreachProductsPage() {
@@ -77,7 +78,8 @@ export function ProductForm({ clientId, product, onClose, onSaved }: { clientId:
   const [links, setLinks] = useState<ProductLink[]>(d.links.length ? d.links : [{ label: '', url: '' }])
   const [submitted, setSubmitted] = useState(false)
 
-  const cleanLinks = links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })).filter((l) => l.label || l.url)
+  // a link typed without https:// gets it, like the website field
+  const cleanLinks = links.map((l) => ({ label: l.label.trim(), url: normalizeWebsite(l.url) })).filter((l) => l.label || l.url)
   const badLink = cleanLinks.findIndex((l) => !URL_OK.test(l.url))
   const ok = !!d.name.trim() && badLink === -1
 
